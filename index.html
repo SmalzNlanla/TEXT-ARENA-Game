@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Arena v2 — 2go × Torn P2P Chat MMORPG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      overflow: hidden;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+    .chat-wallpaper {
+      background-color: #0b111e;
+      background-image: radial-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.38); }
+  </style>
+</head>
+<body class="h-screen w-screen flex select-none overflow-hidden">
+
+  <!-- Toast Notification Container (Never uses alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Share / Export Build Modal -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div class="w-full max-w-lg bg-[#0e1525] border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-amber-400 tracking-wide">SHARE & EXPORT TEXT ARENA v2 DEMO</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Copy a shareable build link/summary or download standalone index.html</p>
+        </div>
+        <button onclick="toggleShareModal(false)" class="p-2 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close share modal">
+          ✕
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Shareable Build Link (Encodes Persona, Stats & PI)</label>
+          <div class="flex items-center gap-2">
+            <input id="share-url-input" type="text" readonly class="flex-1 bg-[#162036] text-sky-300 font-mono-code text-[11px] px-3 py-2 rounded-xl border border-slate-700/80 focus:outline-none" />
+            <button onclick="copyShareUrl()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shrink-0 transition">
+              Copy Link
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Demo Pitch & Live Snapshot Card</label>
+          <textarea id="share-summary-text" rows="4" readonly class="w-full bg-[#162036] text-slate-200 text-[11px] p-3 rounded-xl border border-slate-700/80 focus:outline-none resize-none leading-relaxed"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+            <button onclick="copyShareSummary()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold border border-slate-700 transition">
+              📋 Copy Demo Blurb
+            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="resetDemoState()" class="px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 text-rose-200 font-semibold border border-rose-500/30 transition">
+                Reset Demo
+              </button>
+              <button onclick="downloadStandaloneDemo()" class="px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold transition shadow">
+                ⬇ Download index.html
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LEFT SIDEBAR: TELEGRAM ROOMS, OFF-ROOM DMs & PLAYER SUMMARY         -->
+  <!-- ===================================================================== -->
+  <aside id="left-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 sm:w-[330px] bg-[#0e1525] border-r border-slate-800/90 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+
+    <!-- Brand & Search Header -->
+    <div class="p-3.5 border-b border-slate-800/80 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-extrabold text-slate-950 text-sm shadow-md shadow-amber-500/20">
+            TA
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-extrabold text-sm tracking-wide text-amber-400">TEXT ARENA</h1>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono-code font-bold">v2.0</span>
+            </div>
+            <p class="text-[11px] text-slate-400">15s Snapshot Duels • 8 Archetypes</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-2 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close sidebar">
+          ✕
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+        <input id="sidebar-search" type="text" oninput="renderSidebarList()" placeholder="Search rooms, DMs, or personas..." class="w-full bg-[#162036] text-xs text-slate-100 placeholder-slate-400 pl-8 pr-3 py-2 rounded-full border border-slate-700/70 focus:outline-none focus:border-amber-400/70 transition" />
+      </div>
+
+      <!-- Telegram Channel Filter Tabs -->
+      <div class="grid grid-cols-3 gap-1 bg-[#141d31] p-1 rounded-full border border-slate-800">
+        <button id="tab-ALL" onclick="setChannelFilter('ALL')" class="py-1.5 text-xs font-semibold rounded-full bg-amber-400 text-slate-950 transition">
+          All <span id="count-all" class="opacity-80">9</span>
+        </button>
+        <button id="tab-ROOM" onclick="setChannelFilter('ROOM')" class="py-1.5 text-xs font-semibold rounded-full text-slate-400 hover:text-white transition">
+          Rooms <span class="opacity-75">5</span>
+        </button>
+        <button id="tab-DM" onclick="setChannelFilter('DM')" class="py-1.5 text-xs font-semibold rounded-full text-slate-400 hover:text-white transition">
+          Off-Room <span class="opacity-75">4</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Rooms & Direct Chats List -->
+    <div id="sidebar-channel-list" class="flex-1 overflow-y-auto divide-y divide-slate-800/40"></div>
+
+    <!-- Compact Player Identity & Power Index Footer -->
+    <div class="p-3 bg-[#0b101d] border-t border-slate-800/90">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-extrabold text-xs text-slate-950 shrink-0 shadow">
+            SA
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-xs text-white truncate">@ShinobiAce</span>
+              <span id="sidebar-pi-badge" class="text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">★ PI 100</span>
+            </div>
+            <p id="sidebar-persona-label" class="text-[11px] text-slate-400 truncate">Minato Namikaze • Phantom</p>
+          </div>
+        </div>
+        <button onclick="switchMainTab('dojo')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700 shrink-0 transition">
+          Dojo
+        </button>
+      </div>
+
+      <!-- Mini Resource Bars -->
+      <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-slate-800/70 text-[10px]">
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5"><span>⚡ EN</span><span id="mini-energy" class="text-amber-300 font-semibold font-mono-code">100</span></div>
+          <div class="h-1 bg-slate-800 rounded-full overflow-hidden"><div id="mini-energy-bar" class="h-full bg-amber-400 w-full transition-all"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5"><span>🔥 HYPE</span><span id="mini-hype" class="text-rose-300 font-semibold font-mono-code">50%</span></div>
+          <div class="h-1 bg-slate-800 rounded-full overflow-hidden"><div id="mini-hype-bar" class="h-full bg-rose-400 w-[50%] transition-all"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5"><span>💰 COINS</span><span id="mini-coins" class="text-emerald-300 font-semibold font-mono-code">1,000</span></div>
+          <div class="h-1 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-400 w-full"></div></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONVERSATION & DUEL WORKSPACE                                    -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex flex-col min-w-0 bg-[#0b111e] relative">
+
+    <!-- Top Conversation & View Switcher Header -->
+    <header class="h-14 px-3 sm:px-5 bg-[#0e1525]/95 backdrop-blur border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-lg bg-slate-800/80 text-slate-200 hover:bg-slate-700" aria-label="Open sidebar">
+          ☰
+        </button>
+        <div id="active-room-icon" class="w-9 h-9 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-base shrink-0">
+          🍥
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 id="active-room-title" class="font-bold text-sm sm:text-base text-white truncate">#Naruto_Arena</h2>
+            <span id="active-room-tag" class="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+              24 Personas • 8 Archetypes
+            </span>
+          </div>
+          <p id="active-room-subtitle" class="text-[11px] text-slate-400 truncate">64 online • Leaf Village Stadium • Faction: Konoha Vanguard</p>
+        </div>
+      </div>
+
+      <!-- Main Workspace Tabs -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex bg-[#151f34] p-1 rounded-xl border border-slate-800 text-xs">
+          <button id="nav-chat" onclick="switchMainTab('chat')" class="px-2.5 sm:px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold transition">
+            Chat & Duel
+          </button>
+          <button id="nav-roster" onclick="switchMainTab('roster')" class="px-2.5 sm:px-3 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition">
+            24 Roster & Matrix
+          </button>
+          <button id="nav-dojo" onclick="switchMainTab('dojo')" class="px-2.5 sm:px-3 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition">
+            Dojo & PI
+          </button>
+        </div>
+        <button onclick="toggleShareModal(true)" title="Share or Export Demo Build" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/40 text-xs font-bold shrink-0 transition">
+          🔗 Share
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: TELEGRAM CHAT & LIVE 15s SNAPSHOT DUEL STAGE                -->
+    <!-- =================================================================== -->
+    <section id="view-chat" class="flex-1 flex flex-col min-h-0 chat-wallpaper relative">
+
+      <!-- Pinned Top Duel Bar (Idle Launcher OR Active 15s Snapshot Duel HUD) -->
+      <div id="duel-top-banner" class="bg-[#11192c]/95 backdrop-blur border-b border-slate-800/90 px-3 sm:px-5 py-2.5 shrink-0 z-10"></div>
+
+      <!-- Collapsible Online Rivals Drawer -->
+      <div id="rivals-drawer" class="hidden bg-[#0f172a] border-b border-slate-800 px-4 py-3 shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Online Challengers (Archetype-Aware Rivals)</span>
+          <button onclick="toggleRivalsDrawer(false)" class="text-xs text-slate-400 hover:text-white">Close ✕</button>
+        </div>
+        <div id="rivals-drawer-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto"></div>
+      </div>
+
+      <!-- Scrollable Message & Combat Log Stream -->
+      <div id="chat-stream" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3"></div>
+
+      <!-- Bottom Skill Dock + Message Composer -->
+      <div class="bg-[#0e1525] border-t border-slate-800/90 p-2.5 sm:px-5 sm:py-3 shrink-0 space-y-2">
+        <div id="duel-skill-dock" class="hidden">
+          <div class="flex items-center justify-between text-[11px] mb-1.5 px-1">
+            <span class="text-slate-300 font-semibold">Choose Turn Move (<span id="dock-persona-name" class="text-amber-300">Minato Namikaze</span>)</span>
+            <span id="dock-focus-readout" class="font-mono-code text-sky-300 font-bold">Focus: 35 / 100 (+8/turn)</span>
+          </div>
+          <div id="duel-skill-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <form onsubmit="handleSendMessage(event)" class="flex items-center gap-2">
+          <button type="button" onclick="toggleRivalsDrawer()" title="View Room Rivals" class="p-2.5 rounded-full bg-[#162036] hover:bg-slate-700 text-amber-400 border border-slate-700/70 text-xs font-bold shrink-0 transition">
+            ⚔️
+          </button>
+          <input id="chat-input" type="text" autocomplete="off" placeholder="Message room or talk smack mid-duel..." class="flex-1 bg-[#162036] text-xs sm:text-sm text-white placeholder-slate-400 px-4 py-2.5 rounded-full border border-slate-700/70 focus:outline-none focus:border-amber-400 transition" />
+          <button type="submit" class="px-4 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shrink-0 transition shadow">
+            Send
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: 24-CHARACTER ROOM ROSTER & INTER-ARCHETYPE COMBAT MATRIX    -->
+    <!-- =================================================================== -->
+    <section id="view-roster" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#0b111e]">
+      <div class="max-w-6xl mx-auto space-y-6">
+
+        <!-- Franchise Switcher Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#11192c] p-4 rounded-2xl border border-slate-800">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">
+              <span id="roster-franchise-name" class="text-amber-400">🍥 Naruto</span> — 24-Character Roster & 8 Archetypes
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Each room has 24 unique personas (3 per archetype). Embody any character to adopt their custom skill names.</p>
+          </div>
+          <div id="roster-room-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Interactive Inter-Archetype Synergy & Combat Matrix + Batch Sim -->
+        <div class="bg-[#11192c] p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-extrabold text-amber-400 uppercase tracking-wider">Inter-Archetype Synergy & Combat Matrix (v2)</h4>
+              <p class="text-xs text-slate-400">Click an Archetype to inspect its Reactionable State & matchups, or run a 200-duel batch sim to test v2 pacing.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="matrix-selected-badge" class="text-xs font-mono-code px-2.5 py-1 rounded-lg bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                Selected: Phantom (BLUR)
+              </span>
+              <button onclick="runBatchMatchupSim()" class="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs transition shadow">
+                🧪 Run 200-Duel Sim
+              </button>
+            </div>
+          </div>
+
+          <!-- Batch Simulation Output Panel -->
+          <div id="batch-sim-output" class="hidden bg-[#0b111e] border border-emerald-500/30 rounded-xl p-3 text-xs space-y-1.5"></div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                  <th class="py-2.5 px-3">Archetype</th>
+                  <th class="py-2.5 px-3">Core Stat Lean</th>
+                  <th class="py-2.5 px-3">Reactionable State</th>
+                  <th class="py-2.5 px-3">Strong Against</th>
+                  <th class="py-2.5 px-3">Countered By</th>
+                </tr>
+              </thead>
+              <tbody id="matrix-table-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 24 Character Cards Grid -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-white">Room Character Personas (24 Unique Characters)</h4>
+            <div id="archetype-filter-pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="character-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: TORN-STYLE DOJO TRAINING & POWER INDEX (v2)                 -->
+    <!-- =================================================================== -->
+    <section id="view-dojo" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 bg-[#0b111e]">
+      <div class="max-w-4xl mx-auto space-y-5">
+
+        <!-- Top Power Index & Rank Card -->
+        <div class="bg-gradient-to-r from-[#131d33] to-[#192542] p-5 rounded-2xl border border-amber-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="text-[11px] uppercase tracking-wider font-bold text-amber-400">v2 Power Index & Rank Tier</span>
+            <div class="flex items-baseline gap-3">
+              <h3 id="dojo-pi-value" class="text-3xl sm:text-4xl font-extrabold font-mono-code text-white">PI 100</h3>
+              <span id="dojo-rank-tier" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950">Copper Spark</span>
+            </div>
+            <p class="text-xs text-slate-300">
+              <strong id="dojo-persona-title" class="text-amber-300">Minato Namikaze</strong> (<span id="dojo-archetype-title">Phantom</span>) •
+              MaxHP: <span id="dojo-max-hp" class="font-mono-code text-sky-300 font-bold">645</span> •
+              Balance Ratio: <span id="dojo-balance-ratio" class="font-mono-code text-emerald-300 font-bold">1.00</span>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 text-center bg-[#0b111e]/75 p-3 rounded-xl border border-slate-800">
+            <div>
+              <div class="text-[10px] text-slate-400">ENERGY</div>
+              <div id="dojo-energy-val" class="text-sm font-bold text-amber-400 font-mono-code">100/100</div>
+              <div id="dojo-energy-cd" class="text-[10px] font-mono-code text-amber-200/80 mt-0.5">MAX</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">NERVE</div>
+              <div id="dojo-nerve-val" class="text-sm font-bold text-sky-400 font-mono-code">20/20</div>
+              <div id="dojo-nerve-cd" class="text-[10px] font-mono-code text-sky-200/80 mt-0.5">MAX</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">HYPE</div>
+              <div id="dojo-hype-val" class="text-sm font-bold text-rose-400 font-mono-code">50%</div>
+              <div id="dojo-hype-cd" class="text-[10px] font-mono-code text-rose-200/80 mt-0.5">03:00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Core Stats Training Grid (Distinct Levers) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5" id="dojo-stats-grid"></div>
+
+        <!-- Energy/Nerve/Coin Progression Loop (No Free Win Stats) -->
+        <div class="bg-[#11192c] p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-extrabold text-white">Progression Loop (Energy-Gated Stats • Coin Rewards Only)</h4>
+            <span class="text-[11px] font-mono-code text-emerald-300">Win: +400c • Loss: +75c</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button onclick="doStreetHustle()" class="p-3.5 rounded-xl bg-[#16213a] hover:bg-[#1c2a49] border border-slate-700 text-left transition">
+              <div class="text-xs font-bold text-sky-300">🕶️ Street Hustle (-5 Nerve)</div>
+              <p class="text-[11px] text-slate-400 mt-1">Earn 150–300 Coins from low-bandwidth relay runs.</p>
+            </button>
+            <button onclick="buyHypeRation()" class="p-3.5 rounded-xl bg-[#16213a] hover:bg-[#1c2a49] border border-slate-700 text-left transition">
+              <div class="text-xs font-bold text-rose-300">🍜 Hype Boost (+25% Hype)</div>
+              <p class="text-[11px] text-slate-400 mt-1">Costs 100 Coins. Increases Dojo training efficiency.</p>
+            </button>
+            <button onclick="refillEnergy()" class="p-3.5 rounded-xl bg-[#16213a] hover:bg-[#1c2a49] border border-slate-700 text-left transition">
+              <div class="text-xs font-bold text-amber-300">⚡ Energy Stim (+40 Energy)</div>
+              <p class="text-[11px] text-slate-400 mt-1">Costs 250 Coins. Fuels Dojo workouts & ranked duels.</p>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SINGLE SOURCE OF TRUTH: GAME_CONFIG_V2 SPECIFICATION
+    // =========================================================================
+    const GAME_CONFIG_V2 = Object.freeze({
+      version: '2.0.0',
+      starter: {
+        stats: { pwr: 30, grd: 30, rfx: 30, fcs: 30 },
+        hpBase: 420,
+        hpPerGrd: 7.5,
+        focusStart: 35,
+        focusMax: 100,
+        focusPassiveBase: 8,
+        energyStart: 100,
+        energyMax: 100,
+        nerveStart: 20,
+        nerveMax: 20,
+        hypeStart: 50,
+        hypeMax: 100,
+        coinsStart: 1000
+      },
+      regeneration: {
+        energyAmount: 5,
+        energyIntervalMs: 10 * 60 * 1000, // +5 Energy every 10 minutes
+        nerveAmount: 1,
+        nerveIntervalMs: 5 * 60 * 1000,   // +1 Nerve every 5 minutes
+        hypeAmount: 2,
+        hypeIntervalMs: 3 * 60 * 1000     // +2 Hype every 3 minutes
+      },
+      progression: {
+        dojoEnergyCost: 10,
+        dojoBaseGain: 8.5,
+        dojoSoftCapScale: 900,
+        dojoSoftCapPower: 0.72,
+        hypeBoostCostCoins: 100,
+        hypeBoostGain: 25,
+        energyStimCostCoins: 250,
+        energyStimGain: 40,
+        hustleNerveCost: 5,
+        hustleCoinsMin: 150,
+        hustleCoinsMax: 300,
+        winCoins: 400,
+        lossCoins: 75
+      },
+      combat: {
+        turnDurationSec: 15,
+        maxTurnsHardCap: 24,
+        fatigueStartTurn: 10,
+        fatigueStepPerTurn: 0.08,
+        pwrExponent: 0.92,
+        baseCritChance: 0.04,
+        maxCritChance: 0.35,
+        critMultBase: 1.45,
+        critMultBonusMax: 0.40,
+        baseDodgeChance: 0.02,
+        maxDodgeChance: 0.22,
+        dodgeGrazeMult: 0.25,
+        guardMitigationCap: 0.65,
+        guardCurveK: 140,
+        blockBaseEff: 0.55,
+        blockGrdWeight: 0.30,
+        blockFcsWeight: 0.15,
+        blockMaxEff: 0.85,
+        blockFocusGain: 12,
+        counterNegateKeepMult: 0.10,
+        riposteBaseMult: 0.90,
+        riposteMaxMult: 1.20,
+        exposedDamageMult: 1.25
+      },
+      pi: {
+        weights: { pwr: 0.32, grd: 0.28, rfx: 0.22, fcs: 0.18 },
+        baselineStat: 30,
+        baselinePi: 100,
+        exponent: 1.12,
+        balanceFloor: 0.80,
+        balanceSpan: 0.20
+      },
+      rankTiers: [
+        { name: 'Copper Spark', minPi: 0, maxPi: 149 },
+        { name: 'Bronze Striker', minPi: 150, maxPi: 299 },
+        { name: 'Silver Vanguard', minPi: 300, maxPi: 549 },
+        { name: 'Gold Master', minPi: 550, maxPi: 949 },
+        { name: 'Sovereign Star', minPi: 950, maxPi: 999999 }
+      ]
+    });
+
+    // =========================================================================
+    // 2. EIGHT REACTIONABLE ARCHETYPES & INTER-ARCHETYPE MATRIX
+    // =========================================================================
+    const ARCHETYPE_ORDER = ['Phantom', 'Juggernaut', 'Arcanist', 'Reaver', 'Warden', 'Hexer', 'Vanguard', 'Strider'];
+
+    const ARCHETYPES = {
+      Phantom: {
+        name: 'Phantom',
+        color: 'text-violet-300',
+        badgeBg: 'bg-violet-500/20 border-violet-400/40 text-violet-200',
+        statLean: 'Reflex + Power',
+        stateName: 'BLUR',
+        stateDesc: '+25% Crit Chance & +25% Initiative; dodge-heavy speed.',
+        strongAgainst: 'Arcanist, Juggernaut',
+        counteredBy: 'Warden, Strider',
+        skills: [
+          { slot: 1, name: 'Flicker Jab', action: 'ATTACK', type: 'PHYSICAL', mult: 0.95, cost: 0, triggersState: 'BLUR', desc: 'Fast opener; triggers BLUR on hit.' },
+          { slot: 2, name: 'Nightfall Sever', action: 'ATTACK', type: 'PHYSICAL', mult: 1.65, cost: 35, consumesState: 'BLUR', desc: 'Heavy finisher; consumes BLUR for +25% Crit.' },
+          { slot: 3, name: 'Mirage Veil', action: 'BLOCK', type: 'SPECIAL', mult: 0, cost: 10, triggersState: 'BLUR', desc: 'Guards and enters BLUR.' },
+          { slot: 4, name: 'Afterimage Swap', action: 'COUNTER', type: 'PHYSICAL', mult: 1.10, cost: 25, counterTarget: 'PHYSICAL', desc: 'Counters Physical attacks with a swift riposte.' }
+        ]
+      },
+      Juggernaut: {
+        name: 'Juggernaut',
+        color: 'text-orange-300',
+        badgeBg: 'bg-orange-500/20 border-orange-400/40 text-orange-200',
+        statLean: 'Guard + Power',
+        stateName: 'BULWARK',
+        stateDesc: 'Fortified guard; stores +30% damage on next Attack.',
+        strongAgainst: 'Reaver, Phantom',
+        counteredBy: 'Hexer, Arcanist',
+        skills: [
+          { slot: 1, name: 'Piston Slam', action: 'ATTACK', type: 'PHYSICAL', mult: 1.00, cost: 0, desc: 'Steady heavy blow.' },
+          { slot: 2, name: 'Seismic Breaker', action: 'ATTACK', type: 'PHYSICAL', mult: 1.75, cost: 40, consumesState: 'BULWARK', desc: 'Slam finisher; +30% dmg with BULWARK.' },
+          { slot: 3, name: 'Iron Bastion', action: 'BLOCK', type: 'PHYSICAL', mult: 0, cost: 10, triggersState: 'BULWARK', desc: 'High-efficiency guard triggering BULWARK.' },
+          { slot: 4, name: 'Tectonic Rebound', action: 'COUNTER', type: 'PHYSICAL', mult: 1.15, cost: 25, counterTarget: 'PHYSICAL', desc: 'Counters Physical attacks with heavy riposte.' }
+        ]
+      },
+      Arcanist: {
+        name: 'Arcanist',
+        color: 'text-cyan-300',
+        badgeBg: 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200',
+        statLean: 'Focus + Reflex',
+        stateName: 'CHARGED',
+        stateDesc: 'Next Special Attack deals +35% damage.',
+        strongAgainst: 'Juggernaut, Warden',
+        counteredBy: 'Phantom, Hexer',
+        skills: [
+          { slot: 1, name: 'Aether Bolt', action: 'ATTACK', type: 'SPECIAL', mult: 0.95, cost: 5, triggersState: 'CHARGED', desc: 'Special opener; triggers CHARGED.' },
+          { slot: 2, name: 'Nova Collapse', action: 'ATTACK', type: 'SPECIAL', mult: 1.70, cost: 38, consumesState: 'CHARGED', desc: 'Special finisher; +35% dmg if CHARGED.' },
+          { slot: 3, name: 'Prism Conduit', action: 'BLOCK', type: 'SPECIAL', mult: 0, cost: 10, triggersState: 'CHARGED', desc: 'Blocks and activates CHARGED.' },
+          { slot: 4, name: 'Phase Polarity', action: 'COUNTER', type: 'SPECIAL', mult: 1.15, cost: 25, counterTarget: 'SPECIAL', desc: 'Counters Special attacks and reflects force.' }
+        ]
+      },
+      Reaver: {
+        name: 'Reaver',
+        color: 'text-rose-300',
+        badgeBg: 'bg-rose-500/20 border-rose-400/40 text-rose-200',
+        statLean: 'Power + Reflex',
+        stateName: 'FRENZY',
+        stateDesc: 'Scales Attack damage up as HP drops.',
+        strongAgainst: 'Hexer, Vanguard',
+        counteredBy: 'Juggernaut, Warden',
+        skills: [
+          { slot: 1, name: 'Savage Cleave', action: 'ATTACK', type: 'PHYSICAL', mult: 1.05, cost: 0, triggersState: 'FRENZY', desc: 'Aggressive opener; enters FRENZY.' },
+          { slot: 2, name: 'Crimson Rampage', action: 'ATTACK', type: 'PHYSICAL', mult: 1.65, cost: 32, consumesState: 'FRENZY', desc: 'Berserk strike; heals 20% of damage in FRENZY.' },
+          { slot: 3, name: 'Pain Shrug', action: 'BLOCK', type: 'PHYSICAL', mult: 0, cost: 5, triggersState: 'FRENZY', desc: 'Braces through hits and triggers FRENZY.' },
+          { slot: 4, name: 'Wild Reversal', action: 'COUNTER', type: 'PHYSICAL', mult: 1.15, cost: 25, counterTarget: 'PHYSICAL', desc: 'Counters Physical blows.' }
+        ]
+      },
+      Warden: {
+        name: 'Warden',
+        color: 'text-amber-300',
+        badgeBg: 'bg-amber-500/20 border-amber-400/40 text-amber-200',
+        statLean: 'Guard + Reflex',
+        stateName: 'POISED',
+        stateDesc: 'Widens counter reads & boosts riposte damage.',
+        strongAgainst: 'Phantom, Reaver',
+        counteredBy: 'Arcanist, Strider',
+        skills: [
+          { slot: 1, name: 'Measured Thrust', action: 'ATTACK', type: 'PHYSICAL', mult: 0.92, cost: 0, triggersState: 'POISED', desc: 'Disciplined opener entering POISED.' },
+          { slot: 2, name: 'Judgment Strike', action: 'ATTACK', type: 'PHYSICAL', mult: 1.55, cost: 30, desc: 'Precision finisher; +35% vs EXPOSED foes.' },
+          { slot: 3, name: 'Vigilant Stance', action: 'BLOCK', type: 'PHYSICAL', mult: 0, cost: 10, triggersState: 'POISED', desc: 'Guarded stance granting POISED.' },
+          { slot: 4, name: 'Twin-Lane Parry', action: 'COUNTER', type: 'PHYSICAL', mult: 1.20, cost: 25, counterTarget: 'PHYSICAL', desc: 'Sharp Physical counter; inflicts EXPOSED.' }
+        ]
+      },
+      Hexer: {
+        name: 'Hexer',
+        color: 'text-emerald-300',
+        badgeBg: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
+        statLean: 'Focus + Guard',
+        stateName: 'AFFLICTED',
+        stateDesc: 'Curses opponent: -15% Block efficiency & Focus drain.',
+        strongAgainst: 'Juggernaut, Arcanist',
+        counteredBy: 'Reaver, Phantom',
+        skills: [
+          { slot: 1, name: 'Corrupting Touch', action: 'ATTACK', type: 'SPECIAL', mult: 0.90, cost: 10, inflictsState: 'AFFLICTED', desc: 'Special hex that inflicts AFFLICTED.' },
+          { slot: 2, name: 'Blight Detonation', action: 'ATTACK', type: 'SPECIAL', mult: 1.55, cost: 32, desc: '+35% bonus damage if target is AFFLICTED.' },
+          { slot: 3, name: 'Miasma Shroud', action: 'BLOCK', type: 'SPECIAL', mult: 0, cost: 10, inflictsState: 'AFFLICTED', desc: 'Barrier that afflicts attackers.' },
+          { slot: 4, name: 'Backlash Hex', action: 'COUNTER', type: 'SPECIAL', mult: 1.10, cost: 25, counterTarget: 'SPECIAL', desc: 'Counters Special moves and drains 15 Focus.' }
+        ]
+      },
+      Vanguard: {
+        name: 'Vanguard',
+        color: 'text-sky-300',
+        badgeBg: 'bg-sky-500/20 border-sky-400/40 text-sky-200',
+        statLean: 'Balanced (P/G/R/F)',
+        stateName: 'MOMENTUM',
+        stateDesc: 'Boosts all-round combat stats on winning exchanges.',
+        strongAgainst: 'Balanced / Mid-Range',
+        counteredBy: 'Peak-State Bursts',
+        skills: [
+          { slot: 1, name: 'Vanguard Cross', action: 'ATTACK', type: 'PHYSICAL', mult: 0.98, cost: 0, triggersState: 'MOMENTUM', desc: 'Balanced strike triggering MOMENTUM.' },
+          { slot: 2, name: 'Sovereign Drive', action: 'ATTACK', type: 'PHYSICAL', mult: 1.60, cost: 34, consumesState: 'MOMENTUM', desc: 'Captain’s finisher empowered by MOMENTUM.' },
+          { slot: 3, name: 'Tactical Guard', action: 'BLOCK', type: 'PHYSICAL', mult: 0, cost: 10, triggersState: 'MOMENTUM', desc: 'Steady block granting MOMENTUM.' },
+          { slot: 4, name: 'Captain’s Read', action: 'COUNTER', type: 'PHYSICAL', mult: 1.15, cost: 25, counterTarget: 'PHYSICAL', desc: 'Counters Physical attacks & builds MOMENTUM.' }
+        ]
+      },
+      Strider: {
+        name: 'Strider',
+        color: 'text-teal-300',
+        badgeBg: 'bg-teal-500/20 border-teal-400/40 text-teal-200',
+        statLean: 'Reflex + Focus',
+        stateName: 'FLOW',
+        stateDesc: '+25% Initiative & +12 bonus Focus on landed hits.',
+        strongAgainst: 'Phantom, Warden',
+        counteredBy: 'Juggernaut, Reaver',
+        skills: [
+          { slot: 1, name: 'Tempo Step', action: 'ATTACK', type: 'PHYSICAL', mult: 0.92, cost: 0, triggersState: 'FLOW', desc: 'Fast footwork strike activating FLOW.' },
+          { slot: 2, name: 'Gale Cyclone', action: 'ATTACK', type: 'SPECIAL', mult: 1.55, cost: 30, consumesState: 'FLOW', desc: 'Special finisher that bypasses Physical Counters.' },
+          { slot: 3, name: 'Slipstream Roll', action: 'BLOCK', type: 'PHYSICAL', mult: 0, cost: 10, triggersState: 'FLOW', desc: 'Evasive guard preserving FLOW.' },
+          { slot: 4, name: 'Rhythm Break', action: 'COUNTER', type: 'PHYSICAL', mult: 1.10, cost: 20, counterTarget: 'PHYSICAL', desc: 'Low-cost Physical counter triggering FLOW.' }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. FIVE FRANCHISE ROOMS — EACH WITH 24 UNIQUE CHARACTERS (3 PER ARCHETYPE)
+    // =========================================================================
+    const FRANCHISE_ROOMS = {
+      naruto: {
+        id: 'naruto',
+        title: '#Naruto_Arena',
+        shortName: 'Naruto',
+        icon: '🍥',
+        faction: 'Konoha Vanguard',
+        online: 64,
+        subtitle: '64 online • Leaf Village Stadium • Faction: Konoha Vanguard',
+        roster: {
+          Phantom: [
+            { name: 'Minato Namikaze', alias: 'The Yellow Flash', quote: 'Blink once, and the match is already over.', moves: ['Flying Raijin: Lv.1', 'Rasengan: Flash Step', 'Guiding Thunder Veil', 'Space-Time Reversal'] },
+            { name: 'Shisui Uchiha', alias: 'Body Flicker Master', quote: 'Which one of me are you swinging at?', moves: ['Halo Dance Slash', 'Afterimage Barrage', 'Sun-Blink Mirage', 'Genjutsu Parry'] },
+            { name: 'Tobirama Senju', alias: 'The Second Shadow', quote: 'Your opening was visible three turns ago.', moves: ['Flying Raijin Slice', 'Severing Wave', 'Water Wall Veil', 'Shadow Clone Feint'] }
+          ],
+          Juggernaut: [
+            { name: 'Fourth Raikage A', alias: 'Lightning Colossus', quote: 'Hit me with everything—if you can scratch my armor!', moves: ['Elbow Bolt', 'Liger Bomb', 'Lightning Chakra Armor', 'Lariat Clothesline'] },
+            { name: 'Choji Akimichi', alias: 'Butterfly Titan', quote: 'Ready to feel the weight of Akimichi pride?', moves: ['Expansion Slam', 'Butterfly Bombing', 'Spiky Human Boulder', 'Super Slam Rebound'] },
+            { name: 'Kisame Hoshigaki', alias: 'Tailless Tailed Beast', quote: 'Samehada is hungry—feed it your best strike.', moves: ['Samehada Shredder', 'Great Shark Bullet', 'Scale Guard', 'Tidal Riposte'] }
+          ],
+          Arcanist: [
+            { name: 'Itachi Uchiha', alias: 'Crow Illusionist', quote: 'You are already under my genjutsu.', moves: ['Phoenix Flower', 'Amaterasu: Black Flame', 'Yata Mirror', 'Tsukuyomi Reversal'] },
+            { name: 'Pain (Tendō)', alias: 'Six Paths Sovereign', quote: 'Know pain. Contemplate pain. Accept pain.', moves: ['Banshō Ten’in', 'Shinra Tensei', 'Preta Absorption', 'Repulsion Wave'] },
+            { name: 'Madara Uchiha', alias: 'Ghost of the Uchiha', quote: 'Do you want these clones to use Susanoo or not?', moves: ['Destroyer Flame', 'Tengai Shinsei', 'Susanoo Ribcage', 'Uchiha Reflection'] }
+          ],
+          Reaver: [
+            { name: 'Naruto Uzumaki', alias: 'Nine-Tails Jinchūriki', quote: 'I never go back on my word—that’s my nindo!', moves: ['Uzumaki Barrage', 'Vermilion Rasengan', 'Shadow Clone Wall', 'Kurama Roar Reversal'] },
+            { name: 'Jugo', alias: 'Sage Transformation', quote: 'Step back... I can’t hold the impulse anymore!', moves: ['Jet-Booster Claw', 'Cellular Rampage', 'Carapace Harden', 'Piston Counter'] },
+            { name: 'Hidan', alias: 'Immortal Zealot', quote: 'Come on! Let’s see how much pain you can take!', moves: ['Scythe Sweep', 'Blood Ritual', 'Pain Shrug', 'Crimson Retribution'] }
+          ],
+          Warden: [
+            { name: 'Kakashi Hatake', alias: 'The Copy Ninja', quote: 'I’ve already seen through your next three moves.', moves: ['Kunai Feint', 'Raikiri: Lightning Blade', 'Mud Wall Stance', 'Sharingan Mirror Parry'] },
+            { name: 'Neji Hyuga', alias: 'Gentle Fist Prodigy', quote: 'Within my divination circle, defeat is certain.', moves: ['Gentle Fist Palm', '64 Palms Strike', 'Revolving Heaven', 'Tenketsu Intercept'] },
+            { name: 'Sasuke Uchiha', alias: 'Shadow Duelist', quote: 'You’re too slow. Leave before you embarrass yourself.', moves: ['Kusanagi Draw', 'Chidori Thrust', 'Serpent Guard', 'Chidori Nagashi Parry'] }
+          ],
+          Hexer: [
+            { name: 'Shikamaru Nara', alias: 'Shadow Strategist', quote: 'What a drag... checkmate was twenty seconds ago.', moves: ['Shadow Tendril', 'Shadow Stitching', 'Shadow Web Guard', 'Checkmate Trap'] },
+            { name: 'Orochimaru', alias: 'Serpent Alchemist', quote: 'Let’s see how long your defenses hold my curse...', moves: ['Curse Mark Bite', 'Venom Surge', 'Rashomon Gate', 'Snake Shedding'] },
+            { name: 'Gaara', alias: 'The Sand Warden', quote: 'My sand will crush your guard before you breathe.', moves: ['Quicksand Bind', 'Sand Burial', 'Shield of Shukaku', 'Sand Tsunami'] }
+          ],
+          Vanguard: [
+            { name: 'Hashirama Senju', alias: 'God of Shinobi', quote: 'Show me your resolve—I won’t hold back!', moves: ['Wood Dragon Strike', 'Thousand Hands', 'Wood Dome Fortress', 'Deep Forest Parry'] },
+            { name: 'Sakura Haruno', alias: 'Crimson Valkyrie', quote: 'One clean hit is all I need—Shannaro!', moves: ['Chakra Jab', 'Cherry Blossom Impact', 'Hundred Healings Brace', 'Shannaro! Smash'] },
+            { name: 'Hiruzen Sarutobi', alias: 'The Professor', quote: 'Experience beats youth every time.', moves: ['Adamantine Sweep', 'Five-Element Combo', 'Enma Cage Guard', 'Professor’s Read'] }
+          ],
+          Strider: [
+            { name: 'Rock Lee', alias: 'Handsome Devil', quote: 'The springtime of youth burns at full speed!!', moves: ['Leaf Whirlwind', 'Hidden Lotus', 'Drunken Fist Sway', 'Leaf Rising Wind'] },
+            { name: 'Killer Bee', alias: 'Eight-Tails Acrobat', quote: 'Fool, ya fool! Keep up with my eight-sword groove!', moves: ['Seven-Blade Spin', 'Ink Twister', 'Octopus Feint', 'Rhyme & Slash'] },
+            { name: 'Might Guy', alias: 'Noble Blue Beast', quote: 'Behold the power of youth at maximum velocity!', moves: ['Dynamic Entry!', 'Hirudora: Daytime Tiger', 'Youthful Sway', 'Morning Peacock'] }
+          ]
+        }
+      },
+      onepiece: {
+        id: 'onepiece',
+        title: '#OnePiece_GrandLine',
+        shortName: 'One Piece',
+        icon: '🏴‍☠️',
+        faction: 'Straw Hat Fleet',
+        online: 58,
+        subtitle: '58 online • Marineford Colosseum • Faction: Straw Hat Fleet',
+        roster: {
+          Phantom: [
+            { name: 'Sanji', alias: 'Black Leg', quote: 'A true chef never lets his pace slip.', moves: ['Collier Strike', 'Ifrit Jambe Burst', 'Sky Walk Evasion', 'Diable Counter Kick'] },
+            { name: 'Brook', alias: 'Soul King', quote: 'Yohohoho! You were cut three paces ago!', moves: ['Hanauta Sancho', 'Soul Solid Blizzard', 'Phantom Waltz', 'Notch Slash Parry'] },
+            { name: 'Rob Lucci', alias: 'CP0 Leopard', quote: 'Dark justice strikes before your eye registers.', moves: ['Soru Finger Pistol', 'Rokuogan Burst', 'Paper Art Dodge', 'Tempest Kick Reversal'] }
+          ],
+          Juggernaut: [
+            { name: 'Kaido', alias: 'King of the Beasts', quote: 'Show me if you can even leave a scar!', moves: ['Thunder Bagua', 'Destroyer of Death', 'Dragon Scale Guard', 'Bolo Counter Slam'] },
+            { name: 'Whitebeard', alias: 'Strongest Man Alive', quote: 'I am only one man—step forward!', moves: ['Quake Punch', 'Sea Quake Cataclysm', 'Bisento Wall', 'Tremor Rebound'] },
+            { name: 'Jinbe', alias: 'Knight of the Sea', quote: 'Fish-Man Karate turns your force against you.', moves: ['5,000 Tile Punch', 'Vagabond Drill', 'Shark Skin Block', 'Water Heart Throw'] }
+          ],
+          Arcanist: [
+            { name: 'Trafalgar Law', alias: 'Surgeon of Death', quote: 'ROOM. Inside my circle, I set the rules.', moves: ['Tact Boulder', 'Gamma Knife', 'Shambles Barrier', 'Counter Shock'] },
+            { name: 'Enel', alias: 'God of Skypiea', quote: 'Kneel before two hundred million volts!', moves: ['El Thor', 'Raigo Judgment', 'Mantra Static Shield', 'Volt Discharge'] },
+            { name: 'Crocodile', alias: 'Desert King', quote: 'Moisture is a luxury in my arena.', moves: ['Desert Spada', 'Ground Death', 'Sables Shield', 'Barjan Reversal'] }
+          ],
+          Reaver: [
+            { name: 'Monkey D. Luffy', alias: 'Sun God Nika', quote: 'I’m gonna beat you down and claim the crown!', moves: ['Jet Pistol', 'Bajrang Gun', 'Haki Balloon Guard', 'Red Roc Reversal'] },
+            { name: 'Eustass Kid', alias: 'Captain Kid', quote: 'Scrap or bone—I’ll crush everything!', moves: ['Punk Gibson', 'Damned Punk', 'Repel Scrap Wall', 'Punk Vise Slam'] },
+            { name: 'Charlotte Katakuri', alias: 'Unbeaten Commander', quote: 'I’ve already seen the future where you fall.', moves: ['Power Mochi', 'Buzz Cut Mochi', 'Doughnut Guard', 'Future Sight Counter'] }
+          ],
+          Warden: [
+            { name: 'Roronoa Zoro', alias: 'King of Hell', quote: 'Scars on the back are a swordsman’s shame.', moves: ['Oni Giri', 'King of Hell Slash', 'Dragon Twister Guard', 'Enma Counter Slash'] },
+            { name: 'Dracule Mihawk', alias: 'Hawk-Eyes', quote: 'Prove your blade before I draw full measure.', moves: ['Night Crescent', 'Strongest Slash', 'Yoru Deflection', 'Hawk-Eye Parry'] },
+            { name: 'Silvers Rayleigh', alias: 'The Dark King', quote: 'Observation Haki makes your move transparent.', moves: ['Haki Blade Draw', 'Internal Destruction', 'Conqueror’s Stance', 'Dark King Intercept'] }
+          ],
+          Hexer: [
+            { name: 'Blackbeard', alias: 'Darkness Admiral', quote: 'Zehahaha! My darkness swallows every trick!', moves: ['Black Hole', 'Liberation Vortex', 'Dark Veil Guard', 'Yami Nullify Counter'] },
+            { name: 'Magellan', alias: 'Venom Warden', quote: 'One touch of Hydra and your stamina melts.', moves: ['Chloro Ball', 'Venom Demon', 'Hydra Cocoon', 'Poison Backlash'] },
+            { name: 'Perona', alias: 'Ghost Princess', quote: 'Horohorohoro! Negative Hollow drains your will!', moves: ['Negative Hollow', 'Toku Hollow Blast', 'Astral Guard', 'Ghost Decoy'] }
+          ],
+          Vanguard: [
+            { name: 'Shanks', alias: 'Red-Haired Emperor', quote: 'Ready to bet your life? Step into the ring.', moves: ['Conqueror’s Advance', 'Divine Departure', 'Gryphon Guard', 'Haki Clash Counter'] },
+            { name: 'Sabo', alias: 'Flame Emperor', quote: 'Dragon Claw and Flame—never backing down!', moves: ['Dragon Claw Fist', 'Hiken Fire Fist', 'Flame Wall', 'Dragon’s Breath Parry'] },
+            { name: 'Yamato', alias: 'Guardian Deity', quote: 'I’ll fight with everything I’ve got!', moves: ['Narikabura Arrow', 'White Serpent Blow', 'Mirror Mountain Guard', 'Glacial Fang Counter'] }
+          ],
+          Strider: [
+            { name: 'Portgas D. Ace', alias: 'Fire Fist', quote: 'Let’s turn this arena into a sea of fire!', moves: ['Higan Fire Gun', 'Dai Enkai: Entei', 'Flame Pillar Sway', 'Cross Fire Counter'] },
+            { name: 'Kizaru', alias: 'Light Admiral', quote: 'Ever been kicked at the speed of light?', moves: ['Light Speed Kick', 'Yasakani Jewel', 'Yata Mirror Step', 'Photon Reversal'] },
+            { name: 'Marco', alias: 'The Phoenix', quote: 'Blue flames keep my rhythm unstoppable!', moves: ['Phoenix Brand', 'Bluebird Impact', 'Undying Flame Guard', 'Talon Gust Counter'] }
+          ]
+        }
+      },
+      evangelion: {
+        id: 'evangelion',
+        title: '#NGE_Tokyo3',
+        shortName: 'Evangelion',
+        icon: '🤖',
+        faction: 'NERV Command',
+        online: 41,
+        subtitle: '41 online • GeoFront Cage 01 • Faction: NERV Command',
+        roster: {
+          Phantom: [
+            { name: 'Mari Makinami (Unit-08)', alias: 'Beast Synchronizer', quote: 'Time to dance past your radar lock!', moves: ['Sniper Quick-Draw', 'Beast Mode Pounce', 'Acrobatic Roll', 'Pink Barrel Parry'] },
+            { name: 'Unit-02 Alpha', alias: 'Crimson Interceptor', quote: 'Target locked—eliminating threat rapidly.', moves: ['Sonic Glaive Dash', 'Twin-Blade Execution', 'Thermal Cloak', 'Needle Counter'] },
+            { name: 'Kaworu Nagisa (Mark.06)', alias: 'Seventh Child', quote: 'Our synchronization rates are in harmony.', moves: ['Spear Glint', 'Cassius Dive', 'Halo Phase', 'Sync Reversal'] }
+          ],
+          Juggernaut: [
+            { name: 'Unit-00 (Rei Ayanami)', alias: 'Proto Shieldbearer', quote: 'My AT-Field will hold the line.', moves: ['Heavy Rifle Bash', 'N2 Impact Slam', 'Aegis AT-Field', 'Shield Bash Rebound'] },
+            { name: 'Zeruel (14th Angel)', alias: 'Angel of Might', quote: '[HIGH-OUTPUT IMPACT DETECTED]', moves: ['Razor Ribbon Slash', 'Cruciform Blast', '12-Layer AT-Field', 'Ribbon Whip Counter'] },
+            { name: 'Jet Alone Prime', alias: 'Nuclear Colossal', quote: 'Reactor output climbing—unstoppable march!', moves: ['Hydraulic Hammer', 'Meltdown Slam', 'Titanium Bulkhead', 'Piston Reversal'] }
+          ],
+          Arcanist: [
+            { name: 'Ramiel (5th Angel)', alias: 'Geometric Fortress', quote: '[HARMONIC BEAM CHARGING]', moves: ['Particle Pulse', 'Positron Beam', 'Phase Shift Prism', 'Refraction Beam'] },
+            { name: 'Kaworu (Tabris)', alias: 'Free Will Vessel', quote: 'AT-Fields are the walls inside every heart.', moves: ['Levitation Pulse', 'Lance Volley', 'Absolute Terror Dome', 'Resonance Reflect'] },
+            { name: 'Lilith-Rei', alias: 'Instrumentality Core', quote: 'All boundaries converge into one.', moves: ['Anti-AT Wave', 'Third Impact Surge', 'Soul Barrier', 'Dimensional Inversion'] }
+          ],
+          Reaver: [
+            { name: 'Shinji Ikari (Unit-01 Berserk)', alias: 'Awakened Beast', quote: 'I won’t run away! I MUSTN’T RUN AWAY!!', moves: ['Savage Claw Rend', '400% Sync Roar', 'Feral AT Brace', 'Berserk Bite Reversal'] },
+            { name: 'Bardiel (Unit-03)', alias: 'Infected Titan', quote: '[PARASITIC SIGNAL OVERRIDE]', moves: ['Elongated Arm Lash', 'Core Crush', 'Chitin Shell', 'Tendril Snare Counter'] },
+            { name: 'Unit-13 (Awakened)', alias: 'Dual-Core Reaper', quote: 'Two cores, double the destructive resonance.', moves: ['Quad-Arm Cleave', 'Dual Spear Spiral', 'RS Hopper Guard', 'Cross-Core Reversal'] }
+          ],
+          Warden: [
+            { name: 'Asuka Langley (Unit-02)', alias: 'Second Child Ace', quote: 'You can’t touch an elite pilot like me!', moves: ['Prog-Knife Feint', 'Crimson Cross Slash', 'Full AT-Field Guard', 'Ace Pilot Parry'] },
+            { name: 'Misato Katsuragi (Tactical)', alias: 'NERV Operations', quote: 'All batteries, fire on my mark!', moves: ['Precision Volley', 'Positron Sniper Call', 'GeoFront Lockdown', 'Tactical Intercept'] },
+            { name: 'Sachiel (3rd Angel)', alias: 'The First Caller', quote: '[CORE SENSOR ACTIVE]', moves: ['Lance Arm Jab', 'Eye Beam Execution', 'Core Armor Stance', 'Light Spear Parry'] }
+          ],
+          Hexer: [
+            { name: 'Arael (15th Angel)', alias: 'Orbital Mind-Weaver', quote: '[PSYCHOLOGICAL INTERFERENCE]', moves: ['Hallelujah Beam', 'Memory Trauma Surge', 'Orbital Barrier', 'Mind-Lock Counter'] },
+            { name: 'Armisael (16th Angel)', alias: 'Ring of Contagion', quote: 'Do you feel this signal contagion?', moves: ['Fusion Tendril', 'Core Corrosion', 'Luminous Ring Guard', 'Sync Parasite Counter'] },
+            { name: 'Gendo Ikari (SEELE Link)', alias: 'Commander’s Gambit', quote: 'Everything proceeds according to plan.', moves: ['Dummy Plug Override', 'Instrumentality Pulse', 'MAGI Firewall', 'Scenario Reversal'] }
+          ],
+          Vanguard: [
+            { name: 'Shinji Ikari (Unit-01 Sync)', alias: 'First Child Pilot', quote: 'I pilot Unit-01 because I’m the only one who can!', moves: ['Palette Rifle Burst', 'Prog-Knife Overdrive', 'Synchronized AT-Field', 'Pilot’s Resolve Parry'] },
+            { name: 'Toji Suzuhara (Unit-03)', alias: 'Fourth Child', quote: 'Stepping in so nobody else gets hurt!', moves: ['Straight Jab', 'Full-Throttle Tackle', 'Guard Stance', 'Street Counter'] },
+            { name: 'Ritsuko Akagi (MAGI Core)', alias: 'Chief Scientist', quote: 'Casper, Balthasar, and Melchior concur.', moves: ['System Diagnostic', 'Type-666 Firewall', 'Emergency Cutout', 'Logic Override'] }
+          ],
+          Strider: [
+            { name: 'Unit-02 (Beast Mode)', alias: 'Code 777', quote: 'Limiters released! Full speed ahead!', moves: ['Feral Leap', 'Limiter-Off Blitz', 'Predator Dodge', 'Tail Whip Counter'] },
+            { name: 'Israfel (7th Angel)', alias: 'Twin Dancers', quote: '[SYNCHRONIZED HARMONY]', moves: ['Split-Step Kick', 'Twin Sonic Wave', 'Mirror Dance Sway', 'Duet Counter'] },
+            { name: 'Mark.09 (Adams Vessel)', alias: 'Scythe Striker', quote: 'Primary directive: advance.', moves: ['Scythe Spin', 'Reaper Gale', 'Hover Thruster Roll', 'Blade Hook Counter'] }
+          ]
+        }
+      },
+      cyberpunk: {
+        id: 'cyberpunk',
+        title: '#Edgerunners_NC',
+        shortName: 'Edgerunners',
+        icon: '🦾',
+        faction: 'Afterlife Legends',
+        online: 52,
+        subtitle: '52 online • Night City Afterlife • Faction: Afterlife Legends',
+        roster: {
+          Phantom: [
+            { name: 'David Martinez', alias: 'Sandevistan Runner', quote: 'I’m built different—watch me move between seconds!', moves: ['Sandevistan Jab', 'Overclock Blitz', 'Afterimage Blur', 'Time-Dilated Parry'] },
+            { name: 'Songbird (So Mi)', alias: 'Blackwall Ghost', quote: 'Your ICE is melted before you draw.', moves: ['Neural Spike', 'Blackwall Breach', 'Phantom Proxy', 'Trace Reversal'] },
+            { name: 'Oda Sandayu', alias: 'Arasaka Cyber-Ninja', quote: 'You won’t take another breath in Night City.', moves: ['Thermal Mantis Slice', 'Crimson Mirage', 'Optical Camo', 'Blade Deflect'] }
+          ],
+          Juggernaut: [
+            { name: 'Adam Smasher', alias: 'Night City Boogeyman', quote: 'You look like a cut of scrap metal.', moves: ['Heavy Rail Slam', 'Full-Borg Annihilation', 'Subdermal Plate', 'Brutal Grab Rebound'] },
+            { name: 'Maine', alias: 'Crew Leader', quote: 'Keep moving, kid—I’ll hold the line!', moves: ['Projectile Launch', 'Gorilla Arm Smash', 'Chrome Brace', 'Heavy Counter Hook'] },
+            { name: 'Brick', alias: 'Maelstrom Boss', quote: 'More chrome, less talk—let’s scrap!', moves: ['Shotgun Butt', 'Cyber-Bull Rush', 'Subdermal Riot Guard', 'Iron Jaw Counter'] }
+          ],
+          Arcanist: [
+            { name: 'Lucy Kushinada', alias: 'Moonbound Netrunner', quote: 'Stay out of my subnet unless you want your brain fried.', moves: ['Short Circuit', 'Synapse Burnout', 'ICE Firewall', 'System Reset Counter'] },
+            { name: 'Alt Cunningham', alias: 'Ghost of the Net', quote: 'Beyond the Blackwall, flesh is an obsolete protocol.', moves: ['Soulkiller Pulse', 'Rogue AI Cascade', 'Data Fortress', 'Daemon Reflection'] },
+            { name: 'T-Bug', alias: 'Precision Netrunner', quote: 'Cameras looped, turrets hacked—execute clean.', moves: ['Overheat Ping', 'Cyberware Malfunction', 'Proxy Shield', 'Counter-Hack'] }
+          ],
+          Reaver: [
+            { name: 'Rebecca', alias: 'Trigger-Happy Gremlin', quote: 'Guts is loaded and I’m itching to fire!!', moves: ['Carnage Blast', 'Point-Blank Frenzy', 'Chrome Grit', 'Shotgun Slam Reversal'] },
+            { name: 'Cyberpsycho Norio', alias: 'Edge of Chrome', quote: 'TOO MUCH NOISE—SHUT IT ALL DOWN!!', moves: ['Katana Flurry', 'Cyberpsychosis Rampage', 'Pain Editor Ignore', 'Wild Slash Counter'] },
+            { name: 'Jackie Welles', alias: 'Heywood Legend', quote: 'To the major leagues, choom—never backing down!', moves: ['Dual Nue Volley', 'Valentinos Rush', 'Street Tough Guard', 'Haymaker Counter'] }
+          ],
+          Warden: [
+            { name: 'Morgan Blackhand', alias: 'Solo of Solos', quote: 'Professionals control the room.', moves: ['Tactical Burst', 'Militech Execution', 'Ballistic Cover', 'Veteran Counter'] },
+            { name: 'Goro Takemura', alias: 'Arasaka Bodyguard', quote: 'Discipline outlasts reckless chrome.', moves: ['Precision Strike', 'Bushido Draw', 'Samurai Guard', 'Kendo Intercept'] },
+            { name: 'MaxTac Commander', alias: 'Cyberpsycho Squad', quote: 'Target flagged for neutralization.', moves: ['Mantis Lock', 'EMP Takedown', 'Riot Shield Stance', 'Suppressive Parry'] }
+          ],
+          Hexer: [
+            { name: 'Kiwi', alias: 'Cold Net-Saboteur', quote: 'Rule number one in Night City: trust nobody.', moves: ['Contagion Quickhack', 'Memory Wipe Detonation', 'Encrypted Mask', 'Black-ICE Backlash'] },
+            { name: 'Placide', alias: 'Voodoo Boys Enforcer', quote: 'Your hardware is weak—watch it turn.', moves: ['Ranyon Virus', 'Cripple Movement', 'NetWatch Jammer', 'Feedback Loop'] },
+            { name: 'Faraday', alias: 'Corporate Fixer', quote: 'Everything in Night City has a price tag.', moves: ['Contract Hit', 'Hostile Takeover', 'Bodyguard Screen', 'Double-Cross Counter'] }
+          ],
+          Vanguard: [
+            { name: 'V (Mercenary)', alias: 'Afterlife Legend', quote: 'Name’s V. Remember it when the dust settles.', moves: ['Unity Double-Tap', 'Legend of Afterlife', 'Subdermal Weave', 'Solo’s Read'] },
+            { name: 'Johnny Silverhand', alias: 'Rockerboy Rebel', quote: 'Wake the hell up—we’ve got an arena to burn.', moves: ['Malorian 3516 Shot', 'Never Fade Away', 'Silver Arm Block', 'Rebel Counter'] },
+            { name: 'Rogue Amendiares', alias: 'Queen of Afterlife', quote: 'I run this club, and I set the odds.', moves: ['Fixer’s Shot', 'Afterlife Protocol', 'Tactical Retreat', 'Queen’s Gambit'] }
+          ],
+          Strider: [
+            { name: 'Pilar', alias: 'Techie Jokester', quote: 'Fast feet, zero chill—catch me if you can!', moves: ['Extended Jab', 'Shock-Hand Cyclone', 'Spring-Step Dodge', 'Gadget Counter'] },
+            { name: 'Dorio', alias: 'Agile Bruiser', quote: 'Footwork and muscle—keep your guard up!', moves: ['Dash Hook', 'Kinetic Uppercut', 'Boxer’s Slip', 'Counter Cross'] },
+            { name: 'Panam Palmer', alias: 'Aldecaldo Scout', quote: 'Out in the Badlands, hesitation gets you buried.', moves: ['Overwatch Snipe', 'Nomad Blitz', 'Sandstorm Roll', 'Quick-Draw Counter'] }
+          ]
+        }
+      },
+      yugioh: {
+        id: 'yugioh',
+        title: '#YuGiOh_DuelCity',
+        shortName: 'Yu-Gi-Oh!',
+        icon: '🃏',
+        faction: 'Battle City Finals',
+        online: 47,
+        subtitle: '47 online • KaibaCorp Blimp • Faction: Battle City Finals',
+        roster: {
+          Phantom: [
+            { name: 'Yusei Fudo', alias: 'Shooting Star', quote: 'Clear Mind accelerates past your trap!', moves: ['Junk Speeder Jab', 'Shooting Star Barrage', 'Scrap-Iron Scarecrow', 'Accell Synchro Parry'] },
+            { name: 'Ryou Bakura', alias: 'Thief King', quote: 'My occult deck strikes from the shadows!', moves: ['Necro Fear Slash', 'Dark Sanctuary Ambush', 'Spirit Shield', 'Change of Heart Reversal'] },
+            { name: 'Mai Valentine', alias: 'Harpie Lady Ace', quote: 'My Harpies move faster than your eyes track!', moves: ['Cyber Slash', 'Harpie’s Feather Storm', 'Mirror Wall', 'Shadow Whip Parry'] }
+          ],
+          Juggernaut: [
+            { name: 'Seto Kaiba', alias: 'Blue-Eyes Sovereign', quote: 'Witness the unstoppable power of Blue-Eyes!', moves: ['Burst Stream Jab', 'Ultimate Dragon Nova', 'Obelisk Fortress', 'Crush Card Rebound'] },
+            { name: 'Jack Atlas', alias: 'Master of Faster', quote: 'The King’s soul burns with overwhelming might!', moves: ['Red Dragon Slam', 'Supernova Crimson', 'King’s Scarlet Guard', 'Absolute Power Counter'] },
+            { name: 'Joey Wheeler', alias: 'Brooklyn Brawler', quote: 'Red-Eyes and pure guts—hit me with your best!', moves: ['Gilford Slash', 'Inferno Fire Blast', 'Gearfried Iron Guard', 'Kunai with Chain!'] }
+          ],
+          Arcanist: [
+            { name: 'Yami Yugi (Atem)', alias: 'King of Games', quote: 'I believe in the Heart of the Cards—it’s time to duel!', moves: ['Dark Magic Attack', 'Exodia Obliterate!', 'Swords of Revealing Light', 'Magic Cylinder!'] },
+            { name: 'Maximillion Pegasus', alias: 'Millennium Eye', quote: 'I can already see every card in your hand!', moves: ['Toon World Trick', 'Relinquished Absorb', 'Toon Kingdom Barrier', 'Mind Scan Counter'] },
+            { name: 'Zane Truesdale', alias: 'Cyber End Master', quote: 'Witness Cyber End Dragon’s full output!', moves: ['Cyber Twin Laser', 'Power Bond: Cyber End', 'Cybernetic Guard', 'Limiter Counter'] }
+          ],
+          Reaver: [
+            { name: 'Yami Marik', alias: 'Shadow Realm Sadist', quote: 'Rise, Winged Dragon of Ra—burn them to zero!!', moves: ['Lava Golem Burn', 'Ra: Blaze Cannon', 'Egyptian God Slime', 'Nightmare Wheel Reversal'] },
+            { name: 'Kalin Kessler', alias: 'Infernity Enforcer', quote: 'With zero cards left, my true frenzy begins!', moves: ['Infernity Archfiend', 'Hundred Eyes Void', 'Zero-Hand Guard', 'Infernity Break'] },
+            { name: 'Rex Raptor', alias: 'Dino Rampage', quote: 'Tyranno Infinity crushes everything in sight!', moves: ['Jurassic Bite', 'Ultimate Conductor Slam', 'Fossil Scale', 'Tail Whip Counter'] }
+          ],
+          Warden: [
+            { name: 'Ishizu Ishtar', alias: 'Millennium Necklace', quote: 'The future is already etched in stone.', moves: ['Mudora Strike', 'Exchange of the Spirit', 'Gravekeeper’s Guard', 'Prophecy Intercept'] },
+            { name: 'Chazz Princeton', alias: 'The Chazz', quote: 'One, ten, hundred, thousand—MANJOUME THUNDER!!', moves: ['Armed Dragon Lv.7', 'Armed Dragon Catapult', 'Ojama Delta Wall', 'Chazz It Up! Parry'] },
+            { name: 'Kite Tenjo', alias: 'Galaxy-Eyes Hunter', quote: 'Confess your sins to Galaxy-Eyes Photon Dragon!', moves: ['Photon Slash', 'Photon Stream', 'Tachyon Guard', 'Number Hunter Parry'] }
+          ],
+          Hexer: [
+            { name: 'Weevil Underwood', alias: 'Insect Parasite', quote: 'My Parasite Paracide infects your rhythm!', moves: ['Parasite Bite', 'Insect Queen Swarm', 'Cocoon Guard', 'DNA Surgery Counter'] },
+            { name: 'Odion', alias: 'Temple Guardian', quote: 'Endless traps slowly seal your every move.', moves: ['Mystical Beast Strike', 'Judgment of Anubis', 'Embodiment Guard', 'Temple Trap Reversal'] },
+            { name: 'Akiza Izinski', alias: 'Black Rose Witch', quote: 'Bloom, Black Rose Dragon—reduce the field to ashes!', moves: ['Thorn Lash', 'Black Rose Gale', 'Rose Tentacle Guard', 'Mark of the Rose Counter'] }
+          ],
+          Vanguard: [
+            { name: 'Jaden Yuki', alias: 'Elemental Hero', quote: 'Get your game on! Elemental HERO Neos!', moves: ['Skyscraper Jab', 'Wrath of Neos', 'Hero Barrier', 'Hero Signal Counter'] },
+            { name: 'Yuma Tsukumo', alias: 'Zexal Duelist', quote: 'I’m feeling the flow—Utopia, overlay network!', moves: ['Hope Sword Slash', 'Rising Sun Slash', 'Utopia Double Guard', 'Overlay Counter'] },
+            { name: 'Alexis Rhodes', alias: 'Cyber Angel Queen', quote: 'Graceful ritual precision wins every time.', moves: ['Cyber Blader Strike', 'Dakini Ritual Burst', 'Machine Angel Guard', 'Ritual Parry'] }
+          ],
+          Strider: [
+            { name: 'Crow Hogan', alias: 'Blackwing Whirlwind', quote: 'Blackwings ride the wind—watch my chain fly!', moves: ['Gale Whirlwind', 'Armor Master Cyclone', 'Blackbird Close', 'Delta Crow Counter'] },
+            { name: 'Aster Phoenix', alias: 'Destiny Hero', quote: 'Destiny always favors the sharper strategist.', moves: ['Plasma Dash', 'Destiny End Dragoon', 'D-Shield Sway', 'Clock Tower Counter'] },
+            { name: 'Yuya Sakaki', alias: 'Action Duelist', quote: 'The pendulum of victory swings right now!', moves: ['Odd-Eyes Strike', 'Spiral Flame Burst', 'Action Evasion', 'Performapal Reversal'] }
+          ]
+        }
+      }
+    };
+
+    // =========================================================================
+    // 4. OFF-ROOM DIRECT CHATS (TELEGRAM PERSONAL CONVERSATIONS)
+    // =========================================================================
+    const DIRECT_CHATS = [
+      {
+        id: 'dm_crow',
+        type: 'DM',
+        title: '@CrowSignal (Itachi)',
+        subtitle: 'Arcanist • ★ PI 118 • Online',
+        avatar: '🐦‍⬛',
+        unread: 2,
+        time: '12:41',
+        lastMsg: 'v2 snapshot turns feel way fairer—no seat-order cheese.',
+        messages: [
+          { sender: '@CrowSignal', persona: 'Itachi Uchiha', archetype: 'Arcanist', pi: 118, text: 'Saw your v2 build in #Naruto_Arena. Clean timing.', time: '12:39' },
+          { sender: '@CrowSignal', persona: 'Itachi Uchiha', archetype: 'Arcanist', pi: 118, text: 'v2 snapshot turns feel way fairer—no seat-order cheese.', time: '12:41' }
+        ]
+      },
+      {
+        id: 'dm_zoro',
+        type: 'DM',
+        title: '@ThreeBlade (Zoro)',
+        subtitle: 'Warden • ★ PI 112 • Online',
+        avatar: '⚔️',
+        unread: 0,
+        time: '11:58',
+        lastMsg: 'Where is #OnePiece_GrandLine? Think I took a wrong turn.',
+        messages: [
+          { sender: '@ThreeBlade', persona: 'Roronoa Zoro', archetype: 'Warden', pi: 112, text: 'Where is #OnePiece_GrandLine? Think I took a wrong turn.', time: '11:58' }
+        ]
+      },
+      {
+        id: 'dm_lucy',
+        type: 'DM',
+        title: '@NetGhost_Lucy',
+        subtitle: 'Arcanist • ★ PI 115 • In #Edgerunners_NC',
+        avatar: '🌙',
+        unread: 1,
+        time: '11:20',
+        lastMsg: 'Watch out for Turn 10 Fatigue—fights close out fast now.',
+        messages: [
+          { sender: '@NetGhost_Lucy', persona: 'Lucy Kushinada', archetype: 'Arcanist', pi: 115, text: 'Watch out for Turn 10 Fatigue—fights close out fast now.', time: '11:20' }
+        ]
+      },
+      {
+        id: 'dm_kaiba',
+        type: 'DM',
+        title: '@BlueEyes_CEO (Kaiba)',
+        subtitle: 'Juggernaut • ★ PI 124 • Battle City',
+        avatar: '🐉',
+        unread: 0,
+        time: '10:05',
+        lastMsg: 'Train your GRD and FCS in the Dojo—Power alone is not enough.',
+        messages: [
+          { sender: '@BlueEyes_CEO', persona: 'Seto Kaiba', archetype: 'Juggernaut', pi: 124, text: 'Train your GRD and FCS in the Dojo—Power alone is not enough.', time: '10:05' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. STATE, POWER INDEX & v2 SNAPSHOT COMBAT ENGINE
+    // =========================================================================
+    const STORAGE_KEY_V2 = 'text_arena_v2_player_state_v1';
+
+    function decodeShareQueryState(now = Date.now()) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const encoded = params.get('ta_build');
+        if (!encoded) return null;
+        const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+        const jsonStr = decodeURIComponent(escape(atob(padded)));
+        const data = JSON.parse(jsonStr);
+        if (!data || typeof data !== 'object') return null;
+        const base = createInitialPlayerState(now);
+        const validFranchise = FRANCHISE_ROOMS[data.f] ? data.f : base.franchiseId;
+        const validArch = ARCHETYPES[data.a] ? data.a : base.archetype;
+        const validPersonaIdx = Number.isInteger(data.p) && data.p >= 0 && data.p < 3 ? data.p : 0;
+        return {
+          ...base,
+          username: typeof data.u === 'string' && data.u.trim() ? data.u.trim().slice(0, 24) : base.username,
+          franchiseId: validFranchise,
+          archetype: validArch,
+          personaIndex: validPersonaIdx,
+          pwr: Number.isFinite(Number(data.pwr)) ? clamp(Math.round(Number(data.pwr)), 1, 9999) : base.pwr,
+          grd: Number.isFinite(Number(data.grd)) ? clamp(Math.round(Number(data.grd)), 1, 9999) : base.grd,
+          rfx: Number.isFinite(Number(data.rfx)) ? clamp(Math.round(Number(data.rfx)), 1, 9999) : base.rfx,
+          fcs: Number.isFinite(Number(data.fcs)) ? clamp(Math.round(Number(data.fcs)), 1, 9999) : base.fcs,
+          coins: Number.isFinite(Number(data.c)) ? Math.max(0, Math.round(Number(data.c))) : base.coins
+        };
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    function encodeShareBuildUrl() {
+      const p = appState.player;
+      const payload = {
+        u: p.username,
+        f: p.franchiseId,
+        a: p.archetype,
+        p: p.personaIndex,
+        pwr: p.pwr,
+        grd: p.grd,
+        rfx: p.rfx,
+        fcs: p.fcs,
+        c: p.coins
+      };
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      return `${baseUrl}?ta_build=${b64}`;
+    }
+
+    function buildShareSummaryText(shareUrl) {
+      const p = appState.player;
+      const { pi, tier } = calculatePI(p.pwr, p.grd, p.rfx, p.fcs);
+      const persona = getPlayerPersona();
+      const room = FRANCHISE_ROOMS[p.franchiseId] || FRANCHISE_ROOMS.naruto;
+      return [
+        `Text Arena v2.0 Live Demo — ${p.username} as ${persona.name} (${p.archetype} • ★ PI ${pi} ${tier}) in ${room.title}.`,
+        `5 franchise rooms × 24 personas (8 reactionable archetypes), 15s snapshot duels, Turn 10 Fatigue & Dojo auto-regen.`,
+        `Try build: ${shareUrl}`
+      ].join('\n');
+    }
+
+    function copyTextFallback(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg);
+      } catch (_err) {
+        showToast('Could not copy automatically—select and copy manually.', 'warn');
+      }
+    }
+
+    function toggleShareModal(open) {
+      const modal = document.getElementById('share-modal');
+      if (!modal) return;
+      if (open) {
+        const url = encodeShareBuildUrl();
+        document.getElementById('share-url-input').value = url;
+        document.getElementById('share-summary-text').value = buildShareSummaryText(url);
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function copyShareUrl() {
+      const val = document.getElementById('share-url-input')?.value || encodeShareBuildUrl();
+      copyTextFallback(val, 'Shareable build link copied!');
+    }
+
+    function copyShareSummary() {
+      const val = document.getElementById('share-summary-text')?.value || buildShareSummaryText(encodeShareBuildUrl());
+      copyTextFallback(val, 'Demo pitch & build summary copied!');
+    }
+
+    function downloadStandaloneDemo() {
+      try {
+        const htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'text-arena-v2-demo.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded text-arena-v2-demo.html!');
+      } catch (_err) {
+        showToast('Export failed in this browser context.', 'warn');
+      }
+    }
+
+    function resetDemoState() {
+      const now = Date.now();
+      appState.player = createInitialPlayerState(now);
+      appState.duel = null;
+      clearInterval(appState.timerInterval);
+      try {
+        localStorage.removeItem(STORAGE_KEY_V2);
+      } catch (_err) {}
+      if (window.location.search.includes('ta_build=')) {
+        try {
+          window.history.replaceState({}, '', `${window.location.origin}${window.location.pathname}`);
+        } catch (_err) {}
+      }
+      initRoomFeeds();
+      persistPlayerState();
+      renderAll();
+      if (appState.mainTab === 'dojo') renderDojoView();
+      if (appState.mainTab === 'roster') renderRosterAndMatrix();
+      toggleShareModal(false);
+      showToast('Demo state reset to fresh v2 starter!');
+    }
+
+    function createInitialPlayerState(now = Date.now()) {
+      return {
+        username: '@ShinobiAce',
+        franchiseId: 'naruto',
+        archetype: 'Phantom',
+        personaIndex: 0,
+        pwr: GAME_CONFIG_V2.starter.stats.pwr,
+        grd: GAME_CONFIG_V2.starter.stats.grd,
+        rfx: GAME_CONFIG_V2.starter.stats.rfx,
+        fcs: GAME_CONFIG_V2.starter.stats.fcs,
+        energy: GAME_CONFIG_V2.starter.energyStart,
+        nerve: GAME_CONFIG_V2.starter.nerveStart,
+        hype: GAME_CONFIG_V2.starter.hypeStart,
+        coins: GAME_CONFIG_V2.starter.coinsStart,
+        lastEnergyTickAt: now,
+        lastNerveTickAt: now,
+        lastHypeTickAt: now
+      };
+    }
+
+    function loadPersistedPlayerState() {
+      const now = Date.now();
+      const sharedState = decodeShareQueryState(now);
+      if (sharedState) {
+        return sharedState;
+      }
+      const base = createInitialPlayerState(now);
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_V2);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return base;
+        return {
+          ...base,
+          ...parsed,
+          pwr: Number.isFinite(Number(parsed.pwr)) ? Number(parsed.pwr) : base.pwr,
+          grd: Number.isFinite(Number(parsed.grd)) ? Number(parsed.grd) : base.grd,
+          rfx: Number.isFinite(Number(parsed.rfx)) ? Number(parsed.rfx) : base.rfx,
+          fcs: Number.isFinite(Number(parsed.fcs)) ? Number(parsed.fcs) : base.fcs,
+          energy: Number.isFinite(Number(parsed.energy)) ? clamp(Number(parsed.energy), 0, GAME_CONFIG_V2.starter.energyMax) : base.energy,
+          nerve: Number.isFinite(Number(parsed.nerve)) ? clamp(Number(parsed.nerve), 0, GAME_CONFIG_V2.starter.nerveMax) : base.nerve,
+          hype: Number.isFinite(Number(parsed.hype)) ? clamp(Number(parsed.hype), 0, GAME_CONFIG_V2.starter.hypeMax) : base.hype,
+          coins: Number.isFinite(Number(parsed.coins)) ? Math.max(0, Number(parsed.coins)) : base.coins,
+          lastEnergyTickAt: Number.isFinite(Number(parsed.lastEnergyTickAt)) ? Number(parsed.lastEnergyTickAt) : now,
+          lastNerveTickAt: Number.isFinite(Number(parsed.lastNerveTickAt)) ? Number(parsed.lastNerveTickAt) : now,
+          lastHypeTickAt: Number.isFinite(Number(parsed.lastHypeTickAt)) ? Number(parsed.lastHypeTickAt) : now
+        };
+      } catch (_err) {
+        return base;
+      }
+    }
+
+    function persistPlayerState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(appState.player));
+      } catch (_err) {
+        // Ignore storage quota or private mode errors safely
+      }
+    }
+
+    // Settle a single resource from elapsed wall-clock timestamps without losing partial progress
+    function settleResourceRegen(currentVal, maxVal, lastTickAt, intervalMs, amountPerTick, now) {
+      const safeMax = Math.max(1, maxVal);
+      const safeInterval = Math.max(1000, intervalMs);
+      let val = clamp(currentVal, 0, safeMax);
+      let tickAnchor = Number.isFinite(lastTickAt) ? lastTickAt : now;
+
+      // Prevent absurd jumps if clock was shifted backwards
+      if (tickAnchor > now) {
+        tickAnchor = now;
+      }
+
+      if (val >= safeMax) {
+        // Keep anchor aligned so when spent, countdown starts cleanly from a full interval
+        return {
+          value: safeMax,
+          nextTickAt: now,
+          remainingMs: safeInterval,
+          isFull: true,
+          gained: 0
+        };
+      }
+
+      const elapsed = now - tickAnchor;
+      let gained = 0;
+      if (elapsed >= safeInterval) {
+        const ticksEarned = Math.floor(elapsed / safeInterval);
+        const prevVal = val;
+        val = clamp(val + ticksEarned * amountPerTick, 0, safeMax);
+        gained = val - prevVal;
+        if (val >= safeMax) {
+          tickAnchor = now;
+        } else {
+          tickAnchor += ticksEarned * safeInterval;
+        }
+      }
+
+      const remainingMs = val >= safeMax
+        ? safeInterval
+        : Math.max(0, safeInterval - (now - tickAnchor));
+
+      return {
+        value: val,
+        nextTickAt: tickAnchor,
+        remainingMs,
+        isFull: val >= safeMax,
+        gained
+      };
+    }
+
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function syncAutoRegeneration(now = Date.now(), options = {}) {
+      const p = appState.player;
+      const regen = GAME_CONFIG_V2.regeneration;
+      const maxes = GAME_CONFIG_V2.starter;
+
+      const enRes = settleResourceRegen(p.energy, maxes.energyMax, p.lastEnergyTickAt, regen.energyIntervalMs, regen.energyAmount, now);
+      const nvRes = settleResourceRegen(p.nerve, maxes.nerveMax, p.lastNerveTickAt, regen.nerveIntervalMs, regen.nerveAmount, now);
+      const hyRes = settleResourceRegen(p.hype, maxes.hypeMax, p.lastHypeTickAt, regen.hypeIntervalMs, regen.hypeAmount, now);
+
+      const changed =
+        enRes.value !== p.energy ||
+        enRes.nextTickAt !== p.lastEnergyTickAt ||
+        nvRes.value !== p.nerve ||
+        nvRes.nextTickAt !== p.lastNerveTickAt ||
+        hyRes.value !== p.hype ||
+        hyRes.nextTickAt !== p.lastHypeTickAt;
+
+      p.energy = enRes.value;
+      p.lastEnergyTickAt = enRes.nextTickAt;
+      p.nerve = nvRes.value;
+      p.lastNerveTickAt = nvRes.nextTickAt;
+      p.hype = hyRes.value;
+      p.lastHypeTickAt = hyRes.nextTickAt;
+
+      if (changed || options.forcePersist) {
+        persistPlayerState();
+      }
+
+      if (options.notifyGains && (enRes.gained > 0 || nvRes.gained > 0 || hyRes.gained > 0)) {
+        const parts = [];
+        if (enRes.gained > 0) parts.push(`+${enRes.gained} Energy`);
+        if (nvRes.gained > 0) parts.push(`+${nvRes.gained} Nerve`);
+        if (hyRes.gained > 0) parts.push(`+${hyRes.gained}% Hype`);
+        showToast(`Regenerated ${parts.join(' • ')}`);
+      }
+
+      return {
+        energy: enRes,
+        nerve: nvRes,
+        hype: hyRes,
+        changed
+      };
+    }
+
+    function updateRegenWidgets(regenStatus) {
+      const status = regenStatus || syncAutoRegeneration(Date.now());
+      const p = appState.player;
+      const maxes = GAME_CONFIG_V2.starter;
+
+      // Sidebar resource bars & live countdowns
+      const miniEn = document.getElementById('mini-energy');
+      const miniEnBar = document.getElementById('mini-energy-bar');
+      const miniHy = document.getElementById('mini-hype');
+      const miniHyBar = document.getElementById('mini-hype-bar');
+      const miniCoins = document.getElementById('mini-coins');
+
+      if (miniEn) miniEn.textContent = `${p.energy} (${status.energy.isFull ? 'MAX' : formatCountdown(status.energy.remainingMs)})`;
+      if (miniEnBar) miniEnBar.style.width = `${(p.energy / maxes.energyMax) * 100}%`;
+      if (miniHy) miniHy.textContent = `${p.hype}% (${status.hype.isFull ? 'MAX' : formatCountdown(status.hype.remainingMs)})`;
+      if (miniHyBar) miniHyBar.style.width = `${(p.hype / maxes.hypeMax) * 100}%`;
+      if (miniCoins) miniCoins.textContent = p.coins.toLocaleString();
+
+      // Dojo header values & live countdowns
+      const dojoEnVal = document.getElementById('dojo-energy-val');
+      const dojoEnCd = document.getElementById('dojo-energy-cd');
+      const dojoNvVal = document.getElementById('dojo-nerve-val');
+      const dojoNvCd = document.getElementById('dojo-nerve-cd');
+      const dojoHyVal = document.getElementById('dojo-hype-val');
+      const dojoHyCd = document.getElementById('dojo-hype-cd');
+
+      if (dojoEnVal) dojoEnVal.textContent = `${p.energy}/${maxes.energyMax}`;
+      if (dojoEnCd) dojoEnCd.textContent = status.energy.isFull ? 'FULL (+5/10m)' : `Next: ${formatCountdown(status.energy.remainingMs)} (+5)`;
+      if (dojoNvVal) dojoNvVal.textContent = `${p.nerve}/${maxes.nerveMax}`;
+      if (dojoNvCd) dojoNvCd.textContent = status.nerve.isFull ? 'FULL (+1/5m)' : `Next: ${formatCountdown(status.nerve.remainingMs)} (+1)`;
+      if (dojoHyVal) dojoHyVal.textContent = `${p.hype}%`;
+      if (dojoHyCd) dojoHyCd.textContent = status.hype.isFull ? 'FULL (+2%/3m)' : `Next: ${formatCountdown(status.hype.remainingMs)} (+2%)`;
+    }
+
+    function startAutoRegenTicker() {
+      if (appState.regenInterval) clearInterval(appState.regenInterval);
+      appState.regenInterval = setInterval(() => {
+        const status = syncAutoRegeneration(Date.now(), { notifyGains: true });
+        updateRegenWidgets(status);
+        if (status.changed && appState.mainTab === 'dojo') {
+          renderDojoView();
+        }
+      }, 1000);
+    }
+
+    const appState = {
+      channelFilter: 'ALL',
+      activeChannelId: 'naruto',
+      activeFranchiseId: 'naruto',
+      mainTab: 'chat',
+      rosterArchetypeFilter: 'ALL',
+      matrixSelectedArchetype: 'Phantom',
+      quickDuelCursor: 0,
+      player: loadPersistedPlayerState(),
+      roomFeeds: {},
+      duel: null,
+      timerInterval: null,
+      regenInterval: null
+    };
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function computeMaxHp(grd) {
+      return Math.round(GAME_CONFIG_V2.starter.hpBase + GAME_CONFIG_V2.starter.hpPerGrd * grd);
+    }
+
+    function computePassiveFocusRegen(fcs) {
+      return GAME_CONFIG_V2.starter.focusPassiveBase + Math.floor(fcs / 35);
+    }
+
+    function calculatePI(pwr, grd, rfx, fcs) {
+      const w = GAME_CONFIG_V2.pi.weights;
+      const weightedStat = w.pwr * pwr + w.grd * grd + w.rfx * rfx + w.fcs * fcs;
+      const geomMean = Math.pow(Math.max(1, pwr * grd * rfx * fcs), 0.25);
+      const balanceRatio = geomMean / Math.max(1, weightedStat);
+      const pi = Math.round(
+        GAME_CONFIG_V2.pi.baselinePi *
+        Math.pow(weightedStat / GAME_CONFIG_V2.pi.baselineStat, GAME_CONFIG_V2.pi.exponent) *
+        (GAME_CONFIG_V2.pi.balanceFloor + GAME_CONFIG_V2.pi.balanceSpan * balanceRatio)
+      );
+      const tierObj = GAME_CONFIG_V2.rankTiers.find((t) => pi >= t.minPi && pi <= t.maxPi) || GAME_CONFIG_V2.rankTiers[0];
+      return {
+        pi,
+        tier: tierObj.name,
+        balanceRatio: balanceRatio.toFixed(2)
+      };
+    }
+
+    function getPlayerPersona() {
+      const room = FRANCHISE_ROOMS[appState.player.franchiseId] || FRANCHISE_ROOMS.naruto;
+      const list = room.roster[appState.player.archetype];
+      return list[appState.player.personaIndex] || list[0];
+    }
+
+    function getSkillsForFighter(archetype, franchiseId, personaIndex = 0) {
+      const room = FRANCHISE_ROOMS[franchiseId] || FRANCHISE_ROOMS.naruto;
+      const persona = (room.roster[archetype] && room.roster[archetype][personaIndex]) || room.roster[archetype][0];
+      const arch = ARCHETYPES[archetype];
+      return arch.skills.map((sk, idx) => ({
+        ...sk,
+        displayName: (persona && persona.moves[idx]) || sk.name
+      }));
+    }
+
+    function initRoomFeeds() {
+      Object.values(FRANCHISE_ROOMS).forEach((room) => {
+        const p1 = room.roster.Warden[0];
+        const p2 = room.roster.Reaver[0];
+        const p3 = room.roster.Arcanist[0];
+        appState.roomFeeds[room.id] = [
+          {
+            id: room.id + '_sys',
+            type: 'SYSTEM',
+            text: `${room.title} (v2.0) • ${room.faction} • 24 Personas across 8 Archetypes • Turn 10 Fatigue active.`
+          },
+          {
+            id: room.id + '_m1',
+            type: 'CHAT',
+            sender: '@Ace_Duels',
+            persona: p1.name,
+            archetype: 'Warden',
+            pi: 112,
+            text: p1.quote,
+            time: '12:30'
+          },
+          {
+            id: room.id + '_m2',
+            type: 'CHAT',
+            sender: '@Blitz_K',
+            persona: p2.name,
+            archetype: 'Reaver',
+            pi: 106,
+            text: `Testing v2 snapshot duels in ${room.title}—8 to 12 turns of pure reads!`,
+            time: '12:32'
+          },
+          {
+            id: room.id + '_m3',
+            type: 'CHAT',
+            sender: '@Oracle_X',
+            persona: p3.name,
+            archetype: 'Arcanist',
+            pi: 118,
+            text: `Tip: ${p2.name} scales up in FRENZY when low HP—watch your Counter type and Focus.`,
+            time: '12:34'
+          }
+        ];
+      });
+    }
+
+    // =========================================================================
+    // 6. SNAPSHOT TURN ENGINE (SHARED BETWEEN LIVE DUELS & BATCH SIMULATOR)
+    // =========================================================================
+    function getFatigueMultiplier(turn) {
+      const c = GAME_CONFIG_V2.combat;
+      if (turn < c.fatigueStartTurn) return 1.0;
+      return 1.0 + c.fatigueStepPerTurn * (turn - (c.fatigueStartTurn - 1));
+    }
+
+    function getEffectiveStats(fighter) {
+      let pwrMult = 1.0;
+      let grdMult = 1.0;
+      let rfxMult = 1.0;
+      let fcsMult = 1.0;
+
+      if (fighter.state === 'BLUR') {
+        rfxMult += 0.25;
+      } else if (fighter.state === 'BULWARK') {
+        grdMult += 0.20;
+      } else if (fighter.state === 'CHARGED') {
+        fcsMult += 0.20;
+      } else if (fighter.state === 'FRENZY') {
+        const missingRatio = clamp(1 - fighter.hp / Math.max(1, fighter.maxHp), 0, 0.8);
+        pwrMult += missingRatio * 0.50; // Up to +40% at 80% missing HP
+        grdMult -= 0.15;
+      } else if (fighter.state === 'POISED') {
+        rfxMult += 0.15;
+      } else if (fighter.state === 'AFFLICTED') {
+        grdMult -= 0.15;
+        fcsMult -= 0.15;
+      } else if (fighter.state === 'MOMENTUM') {
+        pwrMult += 0.15;
+        grdMult += 0.15;
+        rfxMult += 0.15;
+        fcsMult += 0.15;
+      } else if (fighter.state === 'FLOW') {
+        rfxMult += 0.25;
+        fcsMult += 0.15;
+      }
+
+      return {
+        pwr: Math.max(1, fighter.pwr * pwrMult),
+        grd: Math.max(1, fighter.grd * grdMult),
+        rfx: Math.max(1, fighter.rfx * rfxMult),
+        fcs: Math.max(1, fighter.fcs * fcsMult)
+      };
+    }
+
+    function pickArchetypeBotMove(bot, opponent, skills) {
+      const affordable = skills.filter((s) => s.cost <= bot.focus);
+      if (affordable.length === 0) return skills[0];
+
+      const attackSkills = affordable.filter((s) => s.action === 'ATTACK');
+      const blockSkills = affordable.filter((s) => s.action === 'BLOCK');
+      const counterSkills = affordable.filter((s) => s.action === 'COUNTER');
+
+      // Low Focus: favor Block or 0-cost opener
+      if (bot.focus < 15 && blockSkills.length > 0 && Math.random() < 0.35) {
+        return blockSkills[0];
+      }
+
+      // Archetype-aware heuristics
+      if (bot.archetype === 'Juggernaut' && opponent.state !== 'AFFLICTED' && blockSkills.length > 0 && Math.random() < 0.35) {
+        return blockSkills[0];
+      }
+      if (bot.archetype === 'Warden' && counterSkills.length > 0 && Math.random() < 0.32) {
+        return counterSkills[0];
+      }
+      if (bot.archetype === 'Arcanist' && bot.state === 'CHARGED') {
+        const finisher = attackSkills.find((s) => s.consumesState === 'CHARGED');
+        if (finisher) return finisher;
+      }
+      if (bot.archetype === 'Phantom' && bot.state === 'BLUR') {
+        const finisher = attackSkills.find((s) => s.consumesState === 'BLUR');
+        if (finisher) return finisher;
+      }
+      if (bot.archetype === 'Hexer' && opponent.state !== 'AFFLICTED') {
+        const hexerOpener = attackSkills.find((s) => s.inflictsState === 'AFFLICTED');
+        if (hexerOpener) return hexerOpener;
+      }
+
+      // Otherwise pick weighted among affordable skills
+      const roll = Math.random();
+      if (roll < 0.58 && attackSkills.length > 0) {
+        return attackSkills[Math.floor(Math.random() * attackSkills.length)];
+      }
+      if (roll < 0.80 && blockSkills.length > 0) {
+        return blockSkills[0];
+      }
+      if (counterSkills.length > 0 && Math.random() < 0.45) {
+        return counterSkills[0];
+      }
+      return affordable[Math.floor(Math.random() * affordable.length)];
+    }
+
+    // Snapshot resolution: both fighters evaluate against the pre-turn state snapshot
+    function resolveSnapshotTurn(fA, moveA, fB, moveB, turn) {
+      const c = GAME_CONFIG_V2.combat;
+      const fatigue = getFatigueMultiplier(turn);
+
+      const snapA = {
+        hp: fA.hp,
+        maxHp: fA.maxHp,
+        focus: fA.focus,
+        state: fA.state,
+        stats: getEffectiveStats(fA)
+      };
+      const snapB = {
+        hp: fB.hp,
+        maxHp: fB.maxHp,
+        focus: fB.focus,
+        state: fB.state,
+        stats: getEffectiveStats(fB)
+      };
+
+      // Passive Focus gain + AFFLICTED drain
+      let nextFocusA = clamp(snapA.focus - moveA.cost + computePassiveFocusRegen(snapA.stats.fcs), 0, GAME_CONFIG_V2.starter.focusMax);
+      let nextFocusB = clamp(snapB.focus - moveB.cost + computePassiveFocusRegen(snapB.stats.fcs), 0, GAME_CONFIG_V2.starter.focusMax);
+      if (snapA.state === 'AFFLICTED') nextFocusA = Math.max(0, nextFocusA - 8);
+      if (snapB.state === 'AFFLICTED') nextFocusB = Math.max(0, nextFocusB - 8);
+
+      const resA = evaluateSingleSide(snapA, moveA, snapB, moveB, fatigue);
+      const resB = evaluateSingleSide(snapB, moveB, snapA, moveA, fatigue);
+
+      nextFocusA = clamp(nextFocusA + resA.bonusFocus, 0, GAME_CONFIG_V2.starter.focusMax);
+      nextFocusB = clamp(nextFocusB + resB.bonusFocus, 0, GAME_CONFIG_V2.starter.focusMax);
+
+      // Apply damage simultaneously from snapshot results
+      const finalHpA = Math.max(0, snapA.hp - resB.damageToOpponent);
+      const finalHpB = Math.max(0, snapB.hp - resA.damageToOpponent);
+
+      // Update fighter states cleanly
+      fA.hp = finalHpA;
+      fB.hp = finalHpB;
+      fA.focus = nextFocusA;
+      fB.focus = nextFocusB;
+      fA.state = resA.nextSelfState;
+      fB.state = resB.nextSelfState;
+
+      return {
+        turn,
+        fatigue: fatigue.toFixed(2),
+        resA,
+        resB,
+        hpA: finalHpA,
+        hpB: finalHpB
+      };
+    }
+
+    function evaluateSingleSide(selfSnap, selfMove, oppSnap, oppMove, fatigue) {
+      const c = GAME_CONFIG_V2.combat;
+      const s = selfSnap.stats;
+      const o = oppSnap.stats;
+
+      let damageToOpponent = 0;
+      let bonusFocus = 0;
+      let nextSelfState = selfSnap.state === 'EXPOSED' ? null : selfSnap.state;
+      let summary = '';
+      let mathDetail = '';
+
+      const critChance = clamp(
+        c.baseCritChance +
+        0.18 * (s.fcs / (s.fcs + 150)) +
+        0.08 * Math.tanh((s.rfx - o.rfx) / 140) +
+        (selfSnap.state === 'BLUR' ? 0.25 : 0),
+        0,
+        c.maxCritChance
+      );
+      const critMult = c.critMultBase + c.critMultBonusMax * (s.fcs / (s.fcs + 180));
+
+      const dodgeChance = clamp(
+        c.baseDodgeChance +
+        0.12 * Math.tanh((s.rfx - o.rfx) / 120) +
+        (selfSnap.state === 'BLUR' ? 0.10 : 0),
+        0,
+        c.maxDodgeChance
+      );
+
+      const oppPassiveMit = c.guardMitigationCap * (o.grd / (o.grd + c.guardCurveK));
+
+      if (selfMove.action === 'ATTACK') {
+        let mult = selfMove.mult;
+        if (selfSnap.state === 'BULWARK' && selfMove.consumesState === 'BULWARK') {
+          mult *= 1.30;
+          nextSelfState = null;
+        }
+        if (selfSnap.state === 'CHARGED' && selfMove.consumesState === 'CHARGED') {
+          mult *= 1.35;
+          nextSelfState = null;
+        }
+        if (selfSnap.state === 'MOMENTUM' && selfMove.consumesState === 'MOMENTUM') {
+          mult *= 1.15;
+          nextSelfState = null;
+        }
+        if (selfSnap.state === 'FLOW' && selfMove.consumesState === 'FLOW') {
+          mult *= 1.12;
+          nextSelfState = null;
+        }
+        if (selfSnap.state === 'FRENZY') {
+          const hpLossPct = clamp(1 - selfSnap.hp / Math.max(1, selfSnap.maxHp), 0, 0.75);
+          mult *= 1 + hpLossPct * 0.45;
+        }
+        if (oppSnap.state === 'AFFLICTED' && selfMove.name.includes('Blight')) {
+          mult *= 1.35;
+        }
+
+        const isCrit = Math.random() < critChance;
+        const isDodged = Math.random() < dodgeChance && oppMove.action !== 'COUNTER';
+
+        let raw = Math.pow(s.pwr, c.pwrExponent) * mult * fatigue;
+        if (isCrit) raw *= critMult;
+        if (oppSnap.state === 'EXPOSED') raw *= c.exposedDamageMult;
+
+        let dmg = Math.max(1, raw * (1 - oppPassiveMit));
+
+        if (isDodged) {
+          dmg = Math.max(1, Math.round(dmg * c.dodgeGrazeMult));
+          summary = `Graze (${dmg} DMG • Opp Dodged ${Math.round(dodgeChance * 100)}%)`;
+        } else if (oppMove.action === 'COUNTER' && oppMove.counterTarget === selfMove.type) {
+          dmg = Math.max(1, Math.round(dmg * c.counterNegateKeepMult));
+          summary = `Countered! Only ${dmg} DMG got through`;
+        } else if (oppMove.action === 'BLOCK') {
+          const afflictionPen = oppSnap.state === 'AFFLICTED' ? 0.15 : 0;
+          const blockEff = clamp(
+            c.blockBaseEff +
+            c.blockGrdWeight * (o.grd / (o.grd + c.guardCurveK)) +
+            c.blockFcsWeight * (o.fcs / (o.fcs + c.guardCurveK)) -
+            afflictionPen,
+            0.20,
+            c.blockMaxEff
+          );
+          dmg = Math.max(1, Math.round(dmg * (1 - blockEff)));
+          summary = `Blocked (${Math.round(blockEff * 100)}% eff) • ${dmg} DMG`;
+        } else {
+          dmg = Math.max(4, Math.round(dmg));
+          summary = `Hit for ${dmg} DMG${isCrit ? ' [CRIT!]' : ''}`;
+          if (selfMove.triggersState) nextSelfState = selfMove.triggersState;
+          if (selfSnap.state === 'FLOW') bonusFocus += 12;
+        }
+
+        damageToOpponent = dmg;
+        mathDetail = `PWR ${s.pwr.toFixed(0)} ^0.92 × ${mult.toFixed(2)}m × ${fatigue.toFixed(2)}f${isCrit ? ' ×' + critMult.toFixed(2) + 'c' : ''} | Mit ${(oppPassiveMit * 100).toFixed(0)}%`;
+      } else if (selfMove.action === 'BLOCK') {
+        bonusFocus += c.blockFocusGain;
+        if (selfMove.triggersState) nextSelfState = selfMove.triggersState;
+        summary = `Guard Up (+${c.blockFocusGain} Focus${selfMove.triggersState ? ' → ' + selfMove.triggersState : ''})`;
+        mathDetail = `Block stance • +${c.blockFocusGain} Focus • State: ${nextSelfState || 'None'}`;
+      } else if (selfMove.action === 'COUNTER') {
+        if (oppMove.action === 'ATTACK' && oppMove.type === selfMove.counterTarget) {
+          const poisedBonus = selfSnap.state === 'POISED' ? 1.20 : 1.0;
+          const riposteScale = clamp(c.riposteBaseMult * poisedBonus, c.riposteBaseMult, c.riposteMaxMult);
+          const rawRiposte =
+            (0.55 * Math.pow(s.pwr, c.pwrExponent) + 0.30 * s.grd + 0.25 * s.rfx) *
+            riposteScale *
+            fatigue *
+            (1 - oppPassiveMit * 0.5);
+          damageToOpponent = Math.max(10, Math.round(rawRiposte));
+          if (selfSnap.state === 'POISED' || selfMove.triggersState) {
+            nextSelfState = selfMove.triggersState || 'POISED';
+          }
+          summary = `⚡ COUNTER HIT! ${damageToOpponent} Riposte DMG`;
+          mathDetail = `Matched ${selfMove.counterTarget} • Riposte ${damageToOpponent} DMG (Fatigue ${fatigue.toFixed(2)}x)`;
+        } else {
+          nextSelfState = 'EXPOSED';
+          summary = `Counter Whiffed → EXPOSED (1.25x next hit)`;
+          mathDetail = `No matching ${selfMove.counterTarget} attack • Self EXPOSED`;
+        }
+      }
+
+      return {
+        action: selfMove.action,
+        moveName: selfMove.displayName,
+        damageToOpponent,
+        bonusFocus,
+        nextSelfState,
+        summary,
+        mathDetail
+      };
+    }
+
+    // =========================================================================
+    // 7. LIVE UI CONTROLS, DUEL LOOP & VIEW RENDERING
+    // =========================================================================
+    function showToast(msg, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const style = tone === 'warn'
+        ? 'bg-rose-950/95 border-rose-500/60 text-rose-100'
+        : 'bg-slate-900/95 border-amber-400/60 text-amber-100';
+      el.className = `px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur transition-opacity duration-300 ${style}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2500);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('left-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function setChannelFilter(filter) {
+      appState.channelFilter = filter;
+      ['ALL', 'ROOM', 'DM'].forEach((key) => {
+        const btn = document.getElementById('tab-' + key);
+        if (!btn) return;
+        btn.className = key === filter
+          ? 'py-1.5 text-xs font-semibold rounded-full bg-amber-400 text-slate-950 transition'
+          : 'py-1.5 text-xs font-semibold rounded-full text-slate-400 hover:text-white transition';
+      });
+      renderSidebarList();
+    }
+
+    function renderSidebarList() {
+      const query = (document.getElementById('sidebar-search').value || '').toLowerCase().trim();
+      const container = document.getElementById('sidebar-channel-list');
+
+      const rooms = Object.values(FRANCHISE_ROOMS).map((r) => {
+        const feed = appState.roomFeeds[r.id] || [];
+        const last = feed[feed.length - 1];
+        return {
+          id: r.id,
+          type: 'ROOM',
+          title: r.title,
+          subtitle: `${r.shortName} • 24 Personas`,
+          avatar: r.icon,
+          time: last && last.time ? last.time : 'LIVE',
+          lastMsg: last ? (last.sender ? `${last.sender}: ${last.text}` : last.text) : r.subtitle,
+          unread: 0
+        };
+      });
+
+      let items = [...rooms, ...DIRECT_CHATS];
+      if (appState.channelFilter !== 'ALL') {
+        items = items.filter((i) => i.type === appState.channelFilter);
+      }
+      if (query) {
+        items = items.filter((i) =>
+          i.title.toLowerCase().includes(query) ||
+          i.subtitle.toLowerCase().includes(query) ||
+          i.lastMsg.toLowerCase().includes(query)
+        );
+      }
+
+      container.innerHTML = items.map((item) => {
+        const active = item.id === appState.activeChannelId;
+        const rowClass = active
+          ? 'bg-amber-400/15 border-l-4 border-l-amber-400'
+          : 'hover:bg-slate-800/50 border-l-4 border-l-transparent';
+        const badge = item.type === 'ROOM'
+          ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-semibold">ROOM</span>'
+          : '<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-semibold">DM</span>';
+
+        return `
+          <button onclick="selectChannel('${item.id}')" class="w-full text-left px-3.5 py-3 flex items-center gap-3 transition ${rowClass}">
+            <div class="w-11 h-11 rounded-full bg-[#162036] border border-slate-700/80 flex items-center justify-center text-lg shrink-0">
+              ${item.avatar}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-bold text-xs text-white truncate">${item.title}</span>
+                  ${badge}
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${item.time}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(item.lastMsg)}</p>
+            </div>
+            ${item.unread > 0 ? `<span class="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-bold text-[10px] flex items-center justify-center shrink-0">${item.unread}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectChannel(channelId) {
+      if (appState.duel && appState.duel.active) {
+        showToast('Finish your active 15s duel before switching channels!', 'warn');
+        return;
+      }
+      appState.activeChannelId = channelId;
+      if (FRANCHISE_ROOMS[channelId]) {
+        appState.activeFranchiseId = channelId;
+      } else {
+        const dm = DIRECT_CHATS.find((d) => d.id === channelId);
+        if (dm) dm.unread = 0;
+      }
+      toggleMobileSidebar(false);
+      switchMainTab('chat');
+      renderAll();
+    }
+
+    function switchMainTab(tab) {
+      appState.mainTab = tab;
+      ['chat', 'roster', 'dojo'].forEach((t) => {
+        const sec = document.getElementById('view-' + t);
+        const btn = document.getElementById('nav-' + t);
+        if (t === tab) {
+          sec.classList.remove('hidden');
+          btn.className = 'px-2.5 sm:px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold transition';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+        }
+      });
+      if (tab === 'roster') renderRosterAndMatrix();
+      if (tab === 'dojo') renderDojoView();
+    }
+
+    function renderHeader() {
+      const room = FRANCHISE_ROOMS[appState.activeChannelId];
+      if (room) {
+        document.getElementById('active-room-icon').textContent = room.icon;
+        document.getElementById('active-room-title').textContent = room.title;
+        document.getElementById('active-room-tag').textContent = `${room.shortName} • 24 Personas • 8 Archetypes`;
+        document.getElementById('active-room-tag').classList.remove('md:inline-block');
+        document.getElementById('active-room-tag').classList.add('hidden', 'md:inline-block');
+        document.getElementById('active-room-subtitle').textContent = room.subtitle;
+      } else {
+        const dm = DIRECT_CHATS.find((d) => d.id === appState.activeChannelId);
+        document.getElementById('active-room-icon').textContent = dm.avatar;
+        document.getElementById('active-room-title').textContent = dm.title;
+        document.getElementById('active-room-tag').textContent = 'Off-Room Direct Chat';
+        document.getElementById('active-room-subtitle').textContent = dm.subtitle;
+      }
+
+      const { pi } = calculatePI(appState.player.pwr, appState.player.grd, appState.player.rfx, appState.player.fcs);
+      const persona = getPlayerPersona();
+      document.getElementById('sidebar-pi-badge').textContent = `★ PI ${pi}`;
+      document.getElementById('sidebar-persona-label').textContent = `${persona.name} • ${appState.player.archetype}`;
+      updateRegenWidgets();
+    }
+
+    function renderChatStream() {
+      const stream = document.getElementById('chat-stream');
+      const isRoom = Boolean(FRANCHISE_ROOMS[appState.activeChannelId]);
+      const messages = isRoom
+        ? appState.roomFeeds[appState.activeChannelId]
+        : (DIRECT_CHATS.find((d) => d.id === appState.activeChannelId)?.messages || []);
+
+      stream.innerHTML = messages.map((msg) => {
+        if (msg.type === 'SYSTEM') {
+          return `
+            <div class="flex justify-center">
+              <div class="px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-slate-700/80 text-[11px] text-amber-300 font-medium text-center max-w-xl shadow">
+                ${escapeHtml(msg.text)}
+              </div>
+            </div>
+          `;
+        }
+        if (msg.type === 'COMBAT_LOG') {
+          return renderCombatLogCard(msg);
+        }
+
+        const isSelf = msg.sender === appState.player.username;
+        const archObj = ARCHETYPES[msg.archetype] || ARCHETYPES.Phantom;
+        if (isSelf) {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] sm:max-w-lg bg-[#1c2e4a] border border-sky-500/30 rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow">
+                <div class="flex items-center justify-end gap-1.5 text-[10px] mb-1">
+                  <span class="px-1.5 py-0.2 rounded border ${archObj.badgeBg}">${msg.archetype}</span>
+                  <span class="font-mono-code text-amber-300 font-bold">[★ ${msg.pi}]</span>
+                  <span class="font-bold text-sky-300">${msg.sender}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-white leading-relaxed">${escapeHtml(msg.text)}</p>
+                <div class="text-right text-[10px] text-sky-300/70 mt-1">${msg.time || 'Now'} ✓✓</div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="flex justify-start">
+            <div class="max-w-[85%] sm:max-w-lg bg-[#131c31] border border-slate-800 rounded-2xl rounded-bl-sm px-3.5 py-2.5 shadow">
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] mb-1">
+                <span class="font-bold text-amber-300">${msg.sender}</span>
+                <span class="text-slate-400">(${msg.persona})</span>
+                <span class="font-mono-code text-amber-400 font-bold">[★ ${msg.pi}]</span>
+                <span class="px-1.5 py-0.2 rounded border ${archObj.badgeBg}">${msg.archetype}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-100 leading-relaxed">${escapeHtml(msg.text)}</p>
+              <div class="text-right text-[10px] text-slate-500 mt-1">${msg.time || 'Now'}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function renderCombatLogCard(log) {
+      return `
+        <div class="max-w-2xl mx-auto bg-[#10182b] border border-amber-400/40 rounded-2xl p-3.5 shadow-lg space-y-2.5">
+          <div class="flex items-center justify-between text-[11px] border-b border-slate-800 pb-1.5">
+            <span class="font-mono-code font-bold text-amber-400">TURN ${String(log.turn).padStart(2, '0')} • Fatigue ${log.fatigue}x • ${log.p1Name} vs ${log.p2Name}</span>
+            <span class="text-slate-400">${log.time}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="bg-[#16213a] p-2.5 rounded-xl border border-slate-800">
+              <div class="font-bold text-sky-300 truncate">${escapeHtml(log.p1Name)}</div>
+              <div class="text-[11px] text-amber-300 font-semibold mt-0.5">${escapeHtml(log.p1Move)} (${log.p1Action})</div>
+              <div class="text-[11px] text-slate-300 mt-1">${escapeHtml(log.p1Summary)}</div>
+              <div class="text-[10px] font-mono-code text-slate-400 mt-1">${escapeHtml(log.p1Math)}</div>
+            </div>
+            <div class="bg-[#16213a] p-2.5 rounded-xl border border-slate-800">
+              <div class="font-bold text-rose-300 truncate">${escapeHtml(log.p2Name)}</div>
+              <div class="text-[11px] text-cyan-300 font-semibold mt-0.5">${escapeHtml(log.p2Move)} (${log.p2Action})</div>
+              <div class="text-[11px] text-slate-300 mt-1">${escapeHtml(log.p2Summary)}</div>
+              <div class="text-[10px] font-mono-code text-slate-400 mt-1">${escapeHtml(log.p2Math)}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+            <span class="font-mono-code text-emerald-300 font-semibold">${escapeHtml(log.stateNote)}</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="reactLog('${log.id}', 'fire')" class="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-xs">🔥 ${log.reactions.fire}</button>
+              <button onclick="reactLog('${log.id}', 'shock')" class="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-xs">😱 ${log.reactions.shock}</button>
+              <button onclick="reactLog('${log.id}', 'shield')" class="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-xs">🛡️ ${log.reactions.shield}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function reactLog(logId, key) {
+      const feed = appState.roomFeeds[appState.activeChannelId];
+      if (!feed) return;
+      const item = feed.find((m) => m.id === logId);
+      if (item && item.reactions) {
+        item.reactions[key] += 1;
+        renderChatStream();
+      }
+    }
+
+    function handleSendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      const { pi } = calculatePI(appState.player.pwr, appState.player.grd, appState.player.rfx, appState.player.fcs);
+      const persona = getPlayerPersona();
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (FRANCHISE_ROOMS[appState.activeChannelId]) {
+        appState.roomFeeds[appState.activeChannelId].push({
+          id: 'msg_' + Date.now(),
+          type: 'CHAT',
+          sender: appState.player.username,
+          persona: persona.name,
+          archetype: appState.player.archetype,
+          pi,
+          text,
+          time: now
+        });
+      } else {
+        const dm = DIRECT_CHATS.find((d) => d.id === appState.activeChannelId);
+        if (dm) {
+          dm.messages.push({
+            sender: appState.player.username,
+            persona: persona.name,
+            archetype: appState.player.archetype,
+            pi,
+            text,
+            time: now
+          });
+          dm.lastMsg = text;
+          dm.time = now;
+        }
+      }
+
+      renderSidebarList();
+      renderChatStream();
+    }
+
+    // Rotating rivals so Quick Duel never picks the exact same opponent repeatedly
+    function getRoomChallengers(roomId) {
+      const room = FRANCHISE_ROOMS[roomId] || FRANCHISE_ROOMS.naruto;
+      const { pi } = calculatePI(appState.player.pwr, appState.player.grd, appState.player.rfx, appState.player.fcs);
+      return [
+        { handle: '@CrowSignal', archetype: 'Arcanist', persona: room.roster.Arcanist[0], pi: pi + 8, pwr: 28, grd: 26, rfx: 34, fcs: 42 },
+        { handle: '@IronWall_X', archetype: 'Juggernaut', persona: room.roster.Juggernaut[0], pi: pi + 6, pwr: 34, grd: 42, rfx: 20, fcs: 24 },
+        { handle: '@ParryKing', archetype: 'Warden', persona: room.roster.Warden[0], pi: pi + 4, pwr: 28, grd: 36, rfx: 36, fcs: 28 },
+        { handle: '@Blitz_K', archetype: 'Reaver', persona: room.roster.Reaver[0], pi: Math.max(85, pi - 3), pwr: 40, grd: 24, rfx: 34, fcs: 24 },
+        { handle: '@TempoFlow', archetype: 'Strider', persona: room.roster.Strider[0], pi: pi + 3, pwr: 28, grd: 24, rfx: 40, fcs: 34 },
+        { handle: '@HexMaster', archetype: 'Hexer', persona: room.roster.Hexer[0], pi: Math.max(80, pi - 5), pwr: 24, grd: 34, rfx: 28, fcs: 40 }
+      ];
+    }
+
+    function toggleRivalsDrawer(forceState) {
+      const drawer = document.getElementById('rivals-drawer');
+      const show = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+      if (!show) {
+        drawer.classList.add('hidden');
+        return;
+      }
+      const roomId = FRANCHISE_ROOMS[appState.activeChannelId] ? appState.activeChannelId : appState.activeFranchiseId;
+      const rivals = getRoomChallengers(roomId);
+      document.getElementById('rivals-drawer-list').innerHTML = rivals.map((rv, idx) => `
+        <div class="bg-[#162036] p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white truncate">${rv.handle} • <span class="text-amber-300 font-mono-code">★ ${rv.pi}</span></div>
+            <div class="text-[11px] text-slate-400 truncate">${rv.persona.name} (${rv.archetype})</div>
+          </div>
+          <button onclick="startDuelWithRival(${idx})" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0">
+            Duel
+          </button>
+        </div>
+      `).join('');
+      drawer.classList.remove('hidden');
+    }
+
+    function startQuickDuel() {
+      const roomId = FRANCHISE_ROOMS[appState.activeChannelId] ? appState.activeChannelId : appState.activeFranchiseId;
+      const rivals = getRoomChallengers(roomId);
+      const idx = appState.quickDuelCursor % rivals.length;
+      appState.quickDuelCursor += 1;
+      startDuelWithRival(idx);
+    }
+
+    function startDuelWithRival(rivalIndex) {
+      if (!FRANCHISE_ROOMS[appState.activeChannelId]) {
+        selectChannel(appState.activeFranchiseId);
+      }
+      if (appState.player.energy < GAME_CONFIG_V2.progression.dojoEnergyCost) {
+        showToast('Need 10 Energy to start a duel! Visit Dojo.', 'warn');
+        return;
+      }
+      const wasFullEnergy = appState.player.energy >= GAME_CONFIG_V2.starter.energyMax;
+      appState.player.energy -= GAME_CONFIG_V2.progression.dojoEnergyCost;
+      if (wasFullEnergy) {
+        appState.player.lastEnergyTickAt = Date.now();
+      }
+      persistPlayerState();
+      toggleRivalsDrawer(false);
+
+      const roomId = appState.activeChannelId;
+      const rival = getRoomChallengers(roomId)[rivalIndex] || getRoomChallengers(roomId)[0];
+      const playerPersona = getPlayerPersona();
+
+      const p1MaxHp = computeMaxHp(appState.player.grd);
+      const p2MaxHp = computeMaxHp(rival.grd);
+
+      appState.duel = {
+        active: true,
+        roomId,
+        turn: 1,
+        timer: GAME_CONFIG_V2.combat.turnDurationSec,
+        p1: {
+          handle: appState.player.username,
+          persona: playerPersona.name,
+          archetype: appState.player.archetype,
+          franchiseId: roomId,
+          personaIndex: appState.player.personaIndex,
+          hp: p1MaxHp,
+          maxHp: p1MaxHp,
+          focus: GAME_CONFIG_V2.starter.focusStart,
+          state: null,
+          pwr: appState.player.pwr,
+          grd: appState.player.grd,
+          rfx: appState.player.rfx,
+          fcs: appState.player.fcs
+        },
+        p2: {
+          handle: rival.handle,
+          persona: rival.persona.name,
+          archetype: rival.archetype,
+          franchiseId: roomId,
+          personaIndex: 0,
+          hp: p2MaxHp,
+          maxHp: p2MaxHp,
+          focus: GAME_CONFIG_V2.starter.focusStart,
+          state: null,
+          pwr: rival.pwr,
+          grd: rival.grd,
+          rfx: rival.rfx,
+          fcs: rival.fcs
+        }
+      };
+
+      appState.roomFeeds[roomId].push({
+        id: 'duel_start_' + Date.now(),
+        type: 'SYSTEM',
+        text: `⚔️ v2 SNAPSHOT DUEL: ${appState.duel.p1.handle} (${appState.duel.p1.persona}) vs ${appState.duel.p2.handle} (${appState.duel.p2.persona})!`
+      });
+
+      startTurnClock();
+      renderAll();
+    }
+
+    function startTurnClock() {
+      clearInterval(appState.timerInterval);
+      appState.timerInterval = setInterval(() => {
+        if (!appState.duel || !appState.duel.active) {
+          clearInterval(appState.timerInterval);
+          return;
+        }
+        appState.duel.timer -= 1;
+        const clockEl = document.getElementById('duel-turn-clock');
+        if (clockEl) clockEl.textContent = `${appState.duel.timer}s`;
+        if (appState.duel.timer <= 0) {
+          executeLiveTurn(0);
+        }
+      }, 1000);
+    }
+
+    function executeLiveTurn(playerSkillIdx) {
+      const d = appState.duel;
+      if (!d || !d.active) return;
+
+      const skills1 = getSkillsForFighter(d.p1.archetype, d.p1.franchiseId, d.p1.personaIndex);
+      let move1 = skills1[playerSkillIdx] || skills1[0];
+      if (move1.cost > d.p1.focus) {
+        move1 = skills1[0];
+        showToast('Insufficient Focus — used 0-cost opener!', 'warn');
+      }
+
+      const skills2 = getSkillsForFighter(d.p2.archetype, d.p2.franchiseId, d.p2.personaIndex);
+      const move2 = pickArchetypeBotMove(d.p2, d.p1, skills2);
+
+      const outcome = resolveSnapshotTurn(d.p1, move1, d.p2, move2, d.turn);
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      appState.roomFeeds[d.roomId].push({
+        id: 'turn_' + Date.now() + '_' + d.turn,
+        type: 'COMBAT_LOG',
+        turn: d.turn,
+        fatigue: outcome.fatigue,
+        time: now,
+        p1Name: `${d.p1.handle} (${d.p1.persona})`,
+        p2Name: `${d.p2.handle} (${d.p2.persona})`,
+        p1Move: move1.displayName,
+        p1Action: move1.action,
+        p1Summary: outcome.resA.summary,
+        p1Math: outcome.resA.mathDetail,
+        p2Move: move2.displayName,
+        p2Action: move2.action,
+        p2Summary: outcome.resB.summary,
+        p2Math: outcome.resB.mathDetail,
+        stateNote: `States: ${d.p1.persona} [${d.p1.state || 'NONE'}] • ${d.p2.persona} [${d.p2.state || 'NONE'}]`,
+        reactions: { fire: 1, shock: 0, shield: 0 }
+      });
+
+      const hardCapReached = d.turn >= GAME_CONFIG_V2.combat.maxTurnsHardCap;
+      if (d.p1.hp <= 0 || d.p2.hp <= 0 || hardCapReached) {
+        clearInterval(appState.timerInterval);
+        const p1Ratio = d.p1.hp / Math.max(1, d.p1.maxHp);
+        const p2Ratio = d.p2.hp / Math.max(1, d.p2.maxHp);
+        const playerWon = d.p2.hp <= 0 || (hardCapReached && p1Ratio >= p2Ratio);
+
+        // Coins only — zero free stat gains outside Energy/Dojo loop
+        const coinDelta = playerWon ? GAME_CONFIG_V2.progression.winCoins : GAME_CONFIG_V2.progression.lossCoins;
+        appState.player.coins += coinDelta;
+        persistPlayerState();
+
+        appState.roomFeeds[d.roomId].push({
+          id: 'end_' + Date.now(),
+          type: 'SYSTEM',
+          text: playerWon
+            ? `🏆 VICTORY in ${d.turn} turns! ${d.p1.handle} defeated ${d.p2.handle} (+${coinDelta} Coins).`
+            : `💀 DEFEAT in ${d.turn} turns! ${d.p2.handle} claimed the match (+${coinDelta} Coins consolation).`
+        });
+        appState.duel = null;
+        renderAll();
+        return;
+      }
+
+      d.turn += 1;
+      d.timer = GAME_CONFIG_V2.combat.turnDurationSec;
+      renderAll();
+    }
+
+    function forfeitDuel() {
+      if (!appState.duel) return;
+      const roomId = appState.duel.roomId;
+      clearInterval(appState.timerInterval);
+      appState.player.coins += GAME_CONFIG_V2.progression.lossCoins;
+      appState.roomFeeds[roomId].push({
+        id: 'forfeit_' + Date.now(),
+        type: 'SYSTEM',
+        text: `🏳️ ${appState.duel.p1.handle} withdrew from the duel (+${GAME_CONFIG_V2.progression.lossCoins} Coins).`
+      });
+      appState.duel = null;
+      renderAll();
+    }
+
+    function renderDuelBannerAndDock() {
+      const banner = document.getElementById('duel-top-banner');
+      const dock = document.getElementById('duel-skill-dock');
+      const d = appState.duel;
+
+      if (!d || !d.active) {
+        dock.classList.add('hidden');
+        if (!FRANCHISE_ROOMS[appState.activeChannelId]) {
+          banner.innerHTML = `
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300">Off-room direct chat. Jump into any franchise room to duel live.</span>
+              <button onclick="selectChannel('${appState.activeFranchiseId}')" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold">
+                Go to Arena
+              </button>
+            </div>
+          `;
+          return;
+        }
+        banner.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Playing as <strong class="text-amber-300">${getPlayerPersona().name}</strong> (${appState.player.archetype}) • Regen: +${computePassiveFocusRegen(appState.player.fcs)} Focus/turn</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleRivalsDrawer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition">
+                Pick Rival
+              </button>
+              <button onclick="startQuickDuel()" class="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow transition">
+                ⚔️ Quick Duel (-10 EN)
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const p1Pct = clamp(Math.round((d.p1.hp / Math.max(1, d.p1.maxHp)) * 100), 0, 100);
+      const p2Pct = clamp(Math.round((d.p2.hp / Math.max(1, d.p2.maxHp)) * 100), 0, 100);
+      const fatigue = getFatigueMultiplier(d.turn).toFixed(2);
+
+      banner.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-mono-code font-bold text-amber-400">TURN ${String(d.turn).padStart(2, '0')} • FATIGUE ${fatigue}x</span>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 font-mono-code font-bold">
+                ⏱️ <span id="duel-turn-clock">${d.timer}s</span>
+              </span>
+              <button onclick="forfeitDuel()" class="text-[11px] text-slate-400 hover:text-rose-300">Forfeit</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-[#162036] p-2.5 rounded-xl border border-sky-500/30">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-white truncate">${d.p1.persona}</span>
+                <span class="font-mono-code text-[11px] text-sky-300">${d.p1.hp}/${d.p1.maxHp}</span>
+              </div>
+              <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+                <div class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all" style="width:${p1Pct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] mt-1">
+                <span class="text-slate-400">${d.p1.archetype}</span>
+                <span class="font-mono-code font-bold text-amber-300">${d.p1.state ? '[' + d.p1.state + ']' : 'NEUTRAL'}</span>
+              </div>
+            </div>
+            <div class="bg-[#162036] p-2.5 rounded-xl border border-rose-500/30">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-white truncate">${d.p2.persona}</span>
+                <span class="font-mono-code text-[11px] text-rose-300">${d.p2.hp}/${d.p2.maxHp}</span>
+              </div>
+              <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+                <div class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all" style="width:${p2Pct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] mt-1">
+                <span class="text-slate-400">${d.p2.archetype}</span>
+                <span class="font-mono-code font-bold text-amber-300">${d.p2.state ? '[' + d.p2.state + ']' : 'NEUTRAL'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      dock.classList.remove('hidden');
+      document.getElementById('dock-persona-name').textContent = d.p1.persona;
+      document.getElementById('dock-focus-readout').textContent =
+        `Focus: ${d.p1.focus}/${GAME_CONFIG_V2.starter.focusMax} (+${computePassiveFocusRegen(d.p1.fcs)}/turn)`;
+
+      const skills = getSkillsForFighter(d.p1.archetype, d.p1.franchiseId, d.p1.personaIndex);
+      document.getElementById('duel-skill-buttons').innerHTML = skills.map((sk, idx) => {
+        const disabled = d.p1.focus < sk.cost;
+        let theme = 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/50 text-rose-100';
+        if (sk.action === 'BLOCK') theme = 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/50 text-sky-100';
+        if (sk.action === 'COUNTER') theme = 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/50 text-amber-100';
+
+        return `
+          <button onclick="executeLiveTurn(${idx})" ${disabled ? 'disabled' : ''} class="p-2.5 rounded-xl border text-left transition ${theme} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}">
+            <div class="flex items-center justify-between text-[10px] font-bold">
+              <span>${sk.action} • ${sk.type}</span>
+              <span class="font-mono-code">${sk.cost} FC</span>
+            </div>
+            <div class="font-bold text-xs text-white truncate mt-0.5">${escapeHtml(sk.displayName)}</div>
+            <div class="text-[10px] text-slate-300 truncate mt-0.5">${escapeHtml(sk.desc)}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. ROSTER, INTER-ARCHETYPE MATRIX & BUILT-IN BATCH SIMULATOR
+    // =========================================================================
+    function renderRosterAndMatrix() {
+      const room = FRANCHISE_ROOMS[appState.activeFranchiseId] || FRANCHISE_ROOMS.naruto;
+      document.getElementById('roster-franchise-name').textContent = `${room.icon} ${room.shortName}`;
+
+      document.getElementById('roster-room-pills').innerHTML = Object.values(FRANCHISE_ROOMS).map((r) => {
+        const active = r.id === room.id;
+        return `
+          <button onclick="switchRosterFranchise('${r.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-[#162036] text-slate-300 border-slate-700 hover:text-white'}">
+            ${r.icon} ${r.shortName}
+          </button>
+        `;
+      }).join('');
+
+      const sel = ARCHETYPES[appState.matrixSelectedArchetype];
+      document.getElementById('matrix-selected-badge').textContent =
+        `Selected: ${sel.name} (${sel.stateName})`;
+
+      document.getElementById('matrix-table-body').innerHTML = ARCHETYPE_ORDER.map((archKey) => {
+        const a = ARCHETYPES[archKey];
+        const active = appState.matrixSelectedArchetype === archKey;
+        return `
+          <tr onclick="selectMatrixArchetype('${archKey}')" class="cursor-pointer transition ${active ? 'bg-amber-400/10' : 'hover:bg-slate-800/40'}">
+            <td class="py-2.5 px-3 font-bold ${a.color}">${a.name}</td>
+            <td class="py-2.5 px-3 text-slate-300">${a.statLean}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded border text-[10px] font-mono-code font-bold ${a.badgeBg}">${a.stateName}</span>
+              <span class="text-slate-400 ml-1">${a.stateDesc}</span>
+            </td>
+            <td class="py-2.5 px-3 text-emerald-300 font-medium">${a.strongAgainst}</td>
+            <td class="py-2.5 px-3 text-rose-300 font-medium">${a.counteredBy}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const filters = ['ALL', ...ARCHETYPE_ORDER];
+      document.getElementById('archetype-filter-pills').innerHTML = filters.map((f) => {
+        const active = appState.rosterArchetypeFilter === f;
+        return `
+          <button onclick="setRosterFilter('${f}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${active ? 'bg-amber-400 text-slate-950' : 'bg-[#162036] text-slate-300 hover:text-white'}">
+            ${f}
+          </button>
+        `;
+      }).join('');
+
+      const cards = [];
+      ARCHETYPE_ORDER.forEach((archKey) => {
+        if (appState.rosterArchetypeFilter !== 'ALL' && appState.rosterArchetypeFilter !== archKey) return;
+        const archObj = ARCHETYPES[archKey];
+        room.roster[archKey].forEach((charObj, pIdx) => {
+          const equipped =
+            appState.player.franchiseId === room.id &&
+            appState.player.archetype === archKey &&
+            appState.player.personaIndex === pIdx;
+
+          cards.push(`
+            <div class="bg-[#11192c] p-4 rounded-2xl border ${equipped ? 'border-amber-400 ring-1 ring-amber-400/40' : 'border-slate-800'} flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h5 class="font-extrabold text-sm text-white">${escapeHtml(charObj.name)}</h5>
+                    <p class="text-[11px] text-slate-400">${escapeHtml(charObj.alias)}</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded border text-[10px] font-bold ${archObj.badgeBg}">${archKey} • ${archObj.stateName}</span>
+                </div>
+                <p class="text-xs italic text-slate-300 mt-2 bg-[#0b111e] p-2 rounded-lg border border-slate-800/80">"${escapeHtml(charObj.quote)}"</p>
+                <div class="grid grid-cols-2 gap-1.5 mt-2.5 text-[10px]">
+                  ${charObj.moves.map((m, i) => `
+                    <div class="px-2 py-1 rounded bg-[#162036] text-slate-200 truncate">
+                      <span class="text-amber-400 font-bold">${archObj.skills[i].action[0]}:</span> ${escapeHtml(m)}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <button onclick="equipPersona('${room.id}', '${archKey}', ${pIdx})" class="w-full py-2 rounded-xl text-xs font-bold transition ${equipped ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-400 hover:bg-amber-300 text-slate-950'}">
+                ${equipped ? '✓ Currently Embodying' : 'Embody Character'}
+              </button>
+            </div>
+          `);
+        });
+      });
+
+      document.getElementById('character-cards-grid').innerHTML = cards.join('');
+    }
+
+    function switchRosterFranchise(roomId) {
+      appState.activeFranchiseId = roomId;
+      appState.activeChannelId = roomId;
+      renderAll();
+      renderRosterAndMatrix();
+    }
+
+    function selectMatrixArchetype(archKey) {
+      appState.matrixSelectedArchetype = archKey;
+      renderRosterAndMatrix();
+    }
+
+    function setRosterFilter(filter) {
+      appState.rosterArchetypeFilter = filter;
+      renderRosterAndMatrix();
+    }
+
+    function equipPersona(franchiseId, archetype, personaIndex) {
+      appState.player.franchiseId = franchiseId;
+      appState.player.archetype = archetype;
+      appState.player.personaIndex = personaIndex;
+      appState.activeFranchiseId = franchiseId;
+      appState.activeChannelId = franchiseId;
+      persistPlayerState();
+      const persona = getPlayerPersona();
+      showToast(`Now embodying ${persona.name} (${archetype})!`);
+      renderAll();
+      renderRosterAndMatrix();
+    }
+
+    // Headless v2 batch simulator right inside the UI
+    function runBatchMatchupSim() {
+      const selectedArch = appState.matrixSelectedArchetype;
+      const totalDuels = 200;
+      let wins = 0;
+      let totalTurns = 0;
+
+      for (let i = 0; i < totalDuels; i++) {
+        const oppArch = ARCHETYPE_ORDER[i % ARCHETYPE_ORDER.length];
+        const maxHpA = computeMaxHp(45);
+        const maxHpB = computeMaxHp(45);
+
+        const simA = {
+          archetype: selectedArch,
+          franchiseId: appState.activeFranchiseId,
+          personaIndex: 0,
+          hp: maxHpA,
+          maxHp: maxHpA,
+          focus: GAME_CONFIG_V2.starter.focusStart,
+          state: null,
+          pwr: 45,
+          grd: 45,
+          rfx: 45,
+          fcs: 45
+        };
+        const simB = {
+          archetype: oppArch,
+          franchiseId: appState.activeFranchiseId,
+          personaIndex: 0,
+          hp: maxHpB,
+          maxHp: maxHpB,
+          focus: GAME_CONFIG_V2.starter.focusStart,
+          state: null,
+          pwr: 45,
+          grd: 45,
+          rfx: 45,
+          fcs: 45
+        };
+
+        const skillsA = getSkillsForFighter(simA.archetype, simA.franchiseId, 0);
+        const skillsB = getSkillsForFighter(simB.archetype, simB.franchiseId, 0);
+
+        let turns = 1;
+        while (turns <= GAME_CONFIG_V2.combat.maxTurnsHardCap && simA.hp > 0 && simB.hp > 0) {
+          const mA = pickArchetypeBotMove(simA, simB, skillsA);
+          const mB = pickArchetypeBotMove(simB, simA, skillsB);
+          resolveSnapshotTurn(simA, mA, simB, mB, turns);
+          if (simA.hp <= 0 || simB.hp <= 0) break;
+          turns += 1;
+        }
+
+        totalTurns += turns;
+        if (simA.hp >= simB.hp) wins += 1;
+      }
+
+      const winRate = ((wins / totalDuels) * 100).toFixed(1);
+      const avgTurns = (totalTurns / totalDuels).toFixed(1);
+      const out = document.getElementById('batch-sim-output');
+      out.classList.remove('hidden');
+      out.innerHTML = `
+        <div class="font-mono-code font-bold text-emerald-300">
+          v2 Batch Sim (${selectedArch} vs All 8 Archetypes • ${totalDuels} Duels, 45/45/45/45 stats):
+        </div>
+        <div class="text-slate-200">
+          Win/Tie Rate: <strong class="text-amber-300">${winRate}%</strong> • Average Pace: <strong class="text-sky-300">${avgTurns} turns</strong> (Target pace: ~8–12 turns, Fatigue starts Turn ${GAME_CONFIG_V2.combat.fatigueStartTurn}).
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. DOJO TRAINING & ENERGY/COIN PROGRESSION
+    // =========================================================================
+    function renderDojoView() {
+      syncAutoRegeneration(Date.now());
+      const { pi, tier, balanceRatio } = calculatePI(
+        appState.player.pwr,
+        appState.player.grd,
+        appState.player.rfx,
+        appState.player.fcs
+      );
+      const persona = getPlayerPersona();
+
+      document.getElementById('dojo-pi-value').textContent = `PI ${pi}`;
+      document.getElementById('dojo-rank-tier').textContent = tier;
+      document.getElementById('dojo-persona-title').textContent = persona.name;
+      document.getElementById('dojo-archetype-title').textContent = appState.player.archetype;
+      document.getElementById('dojo-max-hp').textContent = computeMaxHp(appState.player.grd);
+      document.getElementById('dojo-balance-ratio').textContent = balanceRatio;
+      updateRegenWidgets();
+
+      const statCards = [
+        { key: 'pwr', label: 'POWER (PWR)', desc: 'Outgoing strike damage (soft ^0.92 scaling) & riposte base.', color: 'text-rose-400' },
+        { key: 'grd', label: 'GUARD (GRD)', desc: 'MaxHP (+7.5/pt), passive mitigation (up to 65%) & BLOCK efficiency.', color: 'text-sky-400' },
+        { key: 'rfx', label: 'REFLEX (RFX)', desc: 'Initiative, dodge/graze chance (up to 22%) & counter reads.', color: 'text-amber-400' },
+        { key: 'fcs', label: 'FOCUS (FCS)', desc: 'Passive Focus regen, BLOCK Focus efficiency & crit chance/mult (1.45x–1.85x).', color: 'text-violet-400' }
+      ];
+
+      document.getElementById('dojo-stats-grid').innerHTML = statCards.map((s) => `
+        <div class="bg-[#11192c] p-4 rounded-2xl border border-slate-800 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-extrabold ${s.color}">${s.label}</div>
+            <div class="text-2xl font-extrabold font-mono-code text-white mt-0.5">${appState.player[s.key]}</div>
+            <p class="text-[11px] text-slate-400 mt-1">${s.desc}</p>
+          </div>
+          <button onclick="trainStat('${s.key}')" class="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0 transition">
+            Train (-${GAME_CONFIG_V2.progression.dojoEnergyCost} EN)
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function trainStat(statKey) {
+      const p = GAME_CONFIG_V2.progression;
+      if (appState.player.energy < p.dojoEnergyCost) {
+        showToast('Not enough Energy! Use an Energy Stim first.', 'warn');
+        return;
+      }
+      const wasFullEnergy = appState.player.energy >= GAME_CONFIG_V2.starter.energyMax;
+      appState.player.energy -= p.dojoEnergyCost;
+      if (wasFullEnergy) {
+        appState.player.lastEnergyTickAt = Date.now();
+      }
+      const cur = appState.player[statKey];
+      const softCapFactor = 1 / (1 + Math.pow(cur / p.dojoSoftCapScale, p.dojoSoftCapPower));
+      const hypeMult = 1 + appState.player.hype / 200;
+      const gain = Math.max(1, Math.round(p.dojoBaseGain * hypeMult * softCapFactor));
+      appState.player[statKey] += gain;
+      persistPlayerState();
+      showToast(`Trained ${statKey.toUpperCase()} +${gain}!`);
+      renderAll();
+      renderDojoView();
+    }
+
+    function doStreetHustle() {
+      const p = GAME_CONFIG_V2.progression;
+      if (appState.player.nerve < p.hustleNerveCost) {
+        showToast(`Need ${p.hustleNerveCost} Nerve for Street Hustle.`, 'warn');
+        return;
+      }
+      const wasFullNerve = appState.player.nerve >= GAME_CONFIG_V2.starter.nerveMax;
+      appState.player.nerve -= p.hustleNerveCost;
+      if (wasFullNerve) {
+        appState.player.lastNerveTickAt = Date.now();
+      }
+      const earned = Math.floor(p.hustleCoinsMin + Math.random() * (p.hustleCoinsMax - p.hustleCoinsMin + 1));
+      appState.player.coins += earned;
+      persistPlayerState();
+      showToast(`Street Hustle complete! +${earned} Coins.`);
+      renderAll();
+      renderDojoView();
+    }
+
+    function buyHypeRation() {
+      const p = GAME_CONFIG_V2.progression;
+      if (appState.player.coins < p.hypeBoostCostCoins) {
+        showToast(`Need ${p.hypeBoostCostCoins} Coins for Hype Boost.`, 'warn');
+        return;
+      }
+      appState.player.coins -= p.hypeBoostCostCoins;
+      appState.player.hype = clamp(appState.player.hype + p.hypeBoostGain, 0, GAME_CONFIG_V2.starter.hypeMax);
+      if (appState.player.hype >= GAME_CONFIG_V2.starter.hypeMax) {
+        appState.player.lastHypeTickAt = Date.now();
+      }
+      persistPlayerState();
+      showToast(`Hype +${p.hypeBoostGain}%!`);
+      renderAll();
+      renderDojoView();
+    }
+
+    function refillEnergy() {
+      const p = GAME_CONFIG_V2.progression;
+      if (appState.player.coins < p.energyStimCostCoins) {
+        showToast(`Need ${p.energyStimCostCoins} Coins for Energy Stim.`, 'warn');
+        return;
+      }
+      appState.player.coins -= p.energyStimCostCoins;
+      appState.player.energy = clamp(appState.player.energy + p.energyStimGain, 0, GAME_CONFIG_V2.starter.energyMax);
+      if (appState.player.energy >= GAME_CONFIG_V2.starter.energyMax) {
+        appState.player.lastEnergyTickAt = Date.now();
+      }
+      persistPlayerState();
+      showToast(`Energy +${p.energyStimGain}!`);
+      renderAll();
+      renderDojoView();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderAll() {
+      renderSidebarList();
+      renderHeader();
+      renderDuelBannerAndDock();
+      renderChatStream();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        const status = syncAutoRegeneration(Date.now(), { notifyGains: true });
+        updateRegenWidgets(status);
+        if (appState.mainTab === 'dojo') {
+          renderDojoView();
+        }
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncAutoRegeneration(Date.now(), { notifyGains: true, forcePersist: true });
+      initRoomFeeds();
+      if (decodeShareQueryState(Date.now())) {
+        appState.activeFranchiseId = appState.player.franchiseId;
+        appState.activeChannelId = appState.player.franchiseId;
+        showToast(`Loaded shared build: ${getPlayerPersona().name} (${appState.player.archetype})`);
+      }
+      renderAll();
+      startAutoRegenTicker();
+    });
+  </script>
+</body>
+</html>
